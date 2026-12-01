@@ -12,6 +12,12 @@ interface Data {
   axes: AxisScore[]; strengths: AxisScore[]; weaknesses: AxisScore[];
   advice: { key: Axis; title: string; why: string; sessions: string[] }[];
   type: { name: string; line: string } | null; race: { name: string } | null;
+  mountain?: Mountain;
+}
+interface MSide { perKm: number; race: number | null; index: number | null }
+interface Mountain {
+  enough: boolean; km: number; runs: number; hilly: number; days: number; up: MSide; down: MSide;
+  terrain: string; raceTerrain: string | null; index: number | null; verdict: "ok" | "proche" | "loin" | null; advice: string[]; raceName: string | null;
 }
 
 /** Profil trail : radar des qualités, points forts, points faibles et séances à travailler. */
@@ -34,6 +40,7 @@ export default function TrailProfile({ go, icon }: Pick<Ctx, "go"> & { icon?: Re
 function ProfileBody({ d }: { d: Data }) {
   return (
     <div className="tprofile">
+      {d.mountain?.enough && <MountainBlock m={d.mountain} />}
       <div className="tp-grid">
         <Radar axes={d.axes} />
         <div className="tp-side">
@@ -65,7 +72,45 @@ function ProfileBody({ d }: { d: Data }) {
           <p className="muted small" style={{ margin: 0 }}>Ton plan intègre déjà ces séances au fil des phases. Pour en ajouter, garde au moins une journée facile entre deux séances dures.</p>
         </div>
       )}
-      <p className="muted small" style={{ margin: 0 }}>Six qualités notées de 0 à 100 sur tes 8 dernières semaines : endurance (plus longue sortie, 100 = 4 h), volume (100 = 8 h par semaine), montée (D+ par semaine et vitesse en côte), descente (D− par semaine), vitesse (VO2max) et régularité (semaines à 3 sorties ou plus).{d.race ? ` La zone pointillée montre ce que demande ${d.race.name} : tes points faibles sont choisis par rapport à elle.` : ""}</p>
+      <p className="muted small" style={{ margin: 0 }}>Six qualités notées de 0 à 100 sur tes 8 dernières semaines : endurance (plus longue sortie, 100 = 4 h), volume (100 = 8 h par semaine), montée (D+ par semaine et vitesse en côte), descente (D− par semaine), vitesse (VO2max) et régularité (semaines à 3 sorties ou plus). L’indice montagne compare le dénivelé par kilomètre de tes 4 dernières semaines à celui de la course (100 = aussi raide).{d.race ? ` La zone pointillée montre ce que demande ${d.race.name} : tes points faibles sont choisis par rapport à elle.` : ""}</p>
+    </div>
+  );
+}
+
+const VERDICT = { ok: "Terrain proche de la course", proche: "Un peu moins raide que la course", loin: "Bien moins raide que la course" } as const;
+
+/** Indice montagne : D+ et D− par kilomètre sur 4 semaines, comparés à la course. */
+function MountainBlock({ m }: { m: Mountain }) {
+  return (
+    <section className="mtn" aria-labelledby="mtn-title">
+      <div className="mtn-head">
+        <h3 id="mtn-title">Indice montagne</h3>
+        {m.index != null && <b className={`mono mtn-score ${m.verdict ?? ""}`}>{m.index}<small>/100</small></b>}
+        {m.verdict && <span className="soft small">{VERDICT[m.verdict]}</span>}
+      </div>
+      <div className="mtn-bars">
+        <MtnBar label="Montée" unit="m D+ par km" side={m.up} race={m.raceName} />
+        <MtnBar label="Descente" unit="m D− par km" side={m.down} race={m.raceName} />
+      </div>
+      <p className="soft small" style={{ margin: 0 }}>
+        Sur tes {m.days} derniers jours : {m.km} km en {m.runs} sorties, terrain {m.terrain}{m.hilly ? `, dont ${m.hilly} sortie${m.hilly > 1 ? "s" : ""} à 25 m de D+ par km ou plus` : ""}.
+        {m.raceName && m.raceTerrain ? ` ${m.raceName} : terrain ${m.raceTerrain}.` : " Choisis ta course pour comparer ton terrain au sien."}
+      </p>
+      {m.advice.length > 0 && <ul className="mtn-advice">{m.advice.map((a) => <li key={a}>{a}</li>)}</ul>}
+    </section>
+  );
+}
+
+function MtnBar({ label, unit, side, race }: { label: string; unit: string; side: MSide; race: string | null }) {
+  const max = Math.max(10, side.perKm, side.race ?? 0) * 1.15;
+  const pct = (v: number) => `${Math.min(100, (v / max) * 100).toFixed(1)}%`;
+  return (
+    <div className="mtn-bar">
+      <div className="mtn-row"><b>{label}</b><span><b className="mono">{side.perKm}</b>{side.race != null && <small className="mono"> / {side.race}</small>} <small>{unit}</small></span></div>
+      <div className="mtn-track" role="img" aria-label={`${label} : ${side.perKm} ${unit}${side.race != null ? `, la course ${side.race}` : ""}`}>
+        <span className="mtn-fill" style={{ width: pct(side.perKm) }} />
+        {side.race != null && <span className="mtn-goal" style={{ left: pct(side.race) }} title={race ?? "Course"} />}
+      </div>
     </div>
   );
 }

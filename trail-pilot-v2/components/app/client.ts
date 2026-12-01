@@ -59,7 +59,7 @@ export const VERDICT = {
 
 export interface PlanSession { id: number; date: string; template: string; title: string; sport: string; duration_min: number; gain_m: number | null; rpe_target: number; description: string; phase: string; status: string; activity_id: number | null; locked: number; original: string | null; a_duration?: number | null; a_distance?: number | null; a_gain?: number | null; a_name?: string | null; a_rpe?: number | null; review?: Review | null }
 export interface Review { dur: number; gain: number | null; inZone: number | null; above: number | null; below: number | null; verdict: "tenue" | "courte" | "longue" | "intense" | "facile"; label: string }
-export interface Absence { kind: "malade" | "blesse" | "deplacement"; start: string; end: string }
+export interface Absence { kind: "malade" | "blesse" | "deplacement"; start: string; end: string; zone?: string | null; pain?: number | null; cross?: boolean; ret?: { stage: number; done: boolean; last: { date: string; pain: number } | null; consult: boolean; hold: boolean } | null }
 export interface AiReview { titre: string; forts: string[]; surveiller: string[]; conseil: string; at: number }
 export interface Activity { id: number; date: string; sport: string; name: string | null; duration_min: number; distance_km: number | null; gain_m: number | null; loss_m: number | null; avg_hr: number | null; rpe: number | null; source: string; load: number; effort: number; effortSource: "ressenti" | "zones" | "fc" | "estimé"; insight?: { zones: number[] | null; gap: number | null; dec: number | null; vo2: number | null } | null; track?: string | null; shoe_id?: number | null; check_state?: number | null; review?: AiReview | null; reviewable?: boolean }
 export interface Targets {

@@ -101,3 +101,48 @@ export function trailProfile(acts: ActivityLike[], today: string, vo2: number | 
   }
   return { enough, sessions: foot.length, weeks: WEEKS, axes, strengths, weaknesses, advice, type };
 }
+
+/**
+ * Indice montagne : le terrain de tes 4 dernières semaines (mètres de D+ et de D− par kilomètre couru)
+ * comparé à celui de la course. 100 = tu t’entraînes sur un terrain aussi raide que la course.
+ */
+export interface MountainSide { perKm: number; race: number | null; index: number | null }
+export interface MountainIndex {
+  enough: boolean; km: number; runs: number; hilly: number; days: number;
+  up: MountainSide; down: MountainSide; terrain: string; raceTerrain: string | null;
+  index: number | null; verdict: "ok" | "proche" | "loin" | null; advice: string[];
+}
+export const terrainOf = (perKm: number) => (perKm < 10 ? "plat" : perKm < 25 ? "vallonné" : perKm < 50 ? "montagne" : "très raide");
+
+export function mountainIndex(acts: ActivityLike[], today: string, race: { distanceKm: number; gainM: number; lossM?: number | null } | null): MountainIndex {
+  const DAYS = 28;
+  const runs = acts.filter((a) => isFoot(a.sport) && (a.distanceKm ?? 0) > 0.5 && diffDays(a.date, today) >= 0 && diffDays(a.date, today) < DAYS);
+  const km = runs.reduce((s, a) => s + (a.distanceKm ?? 0), 0);
+  const gain = runs.reduce((s, a) => s + (a.gainM ?? 0), 0);
+  const loss = runs.reduce((s, a) => s + (a.lossM ?? a.gainM ?? 0), 0);
+  const up = km ? gain / km : 0, down = km ? loss / km : 0;
+  const hilly = runs.filter((a) => (a.gainM ?? 0) / (a.distanceKm || 1) >= 25).length;
+  const rUp = race && race.distanceKm > 0 && race.gainM > 0 ? race.gainM / race.distanceKm : null;
+  const rDown = race && rUp != null ? (race.lossM ?? race.gainM) / race.distanceKm : null;
+  const idx = (mine: number, need: number | null) => (need && need >= 5 ? Math.round(Math.min(120, (mine / need) * 100)) : null);
+  const iUp = idx(up, rUp), iDown = idx(down, rDown);
+  const index = iUp == null ? null : iDown == null ? Math.min(100, iUp) : Math.min(100, Math.round(0.6 * Math.min(100, iUp) + 0.4 * Math.min(100, iDown)));
+  const enough = runs.length >= 3 && km >= 15;
+  const verdict = !enough || index == null ? null : index >= 80 ? "ok" : index >= 50 ? "proche" : "loin";
+  const r1 = (n: number) => Math.round(n);
+  const advice: string[] = [];
+  if (enough && rUp != null) {
+    if (iUp != null && iUp < 80) advice.push(`Cherche des parcours à ${r1(rUp * 0.8)} m de D+ par km ou plus pour ta sortie longue : c’est le terrain de la course.`);
+    if (iUp != null && iUp < 50) advice.push("Sans relief près de chez toi : côtes répétées, escaliers, tapis incliné à 10-15 %, ou une sortie en montagne le week-end.");
+    if (iDown != null && iDown < 70) advice.push("Tes jambes descendent peu : ajoute des descentes dans tes sorties, et du renforcement excentrique (squats lents, fentes) deux fois par semaine.");
+    if (hilly < 2 && rUp >= 25) advice.push("Au moins une sortie vallonnée par semaine (25 m de D+ par km ou plus) d’ici la course.");
+    if (!advice.length) advice.push("Ton terrain d’entraînement colle à celui de la course : garde ce relief, surtout dans la sortie longue.");
+  }
+  return {
+    enough, km: Math.round(km), runs: runs.length, hilly, days: DAYS,
+    up: { perKm: r1(up), race: rUp != null ? r1(rUp) : null, index: iUp },
+    down: { perKm: r1(down), race: rDown != null ? r1(rDown) : null, index: iDown },
+    terrain: terrainOf(up), raceTerrain: rUp != null ? terrainOf(rUp) : null,
+    index, verdict, advice,
+  };
+}

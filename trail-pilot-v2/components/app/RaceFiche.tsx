@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, dayLabel, fmtDur, fmtKm, fmtNum, localToday } from "./client";
 import { IconCompare, IconRuns, IconX } from "./icons";
 import { DebriefBody, type Item } from "./Debriefs";
+import PrepRecap from "./PrepRecap";
 import type { PanelProps } from "./Panels";
 
 const TONE = { mieux: "ok", prevu: "", moins: "lite", inconnu: "dim" } as const;
@@ -64,6 +65,7 @@ export default function RaceFiche({ raceKey, date, toast, close, swap, go }: Pan
             {edition.activityId && <em>Comparer</em>}
           </button>
         )}
+        {d.main && <PrepRecap raceKey={d.key} actual={d.actual} result={d.result.tone !== "inconnu" ? d.result.label : null} toast={toast} />}
         <DebriefBody d={d} tags={tags} today={today} one toast={toast} onSaved={(r) => { if (r.debrief) setD(r.debrief); toast("Débrief enregistré."); }} />
         <div className="fiche-actions">
           <button type="button" className="btn ghost" onClick={(e) => swap({ kind: "run", id: d.activity.id, initial: { id: d.activity.id, name: d.activity.name, date: d.date, duration_min: d.activity.durationMin, distance_km: d.activity.distanceKm, gain_m: d.activity.gainM } }, e.currentTarget)}><IconRuns />Voir la sortie</button>

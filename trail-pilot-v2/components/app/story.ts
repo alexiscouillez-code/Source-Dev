@@ -214,3 +214,47 @@ export async function recapStory(r: RecapStory): Promise<Blob> {
   footer(g, t);
   return blobOf(c);
 }
+
+// ---------- Le bilan d'une préparation ----------
+export interface PrepStory { name: string; weeks: number; km: number; gain: number; minutes: number; runs: number; consistency: number | null;
+  perWeek: number[]; result: string | null; facts: string[] }
+
+export async function prepStory(r: PrepStory): Promise<Blob> {
+  const { c, g } = canvas(), t = storyTheme(), font = fontOf();
+  backdrop(g, t);
+  header(g, t, "Ma préparation");
+  g.fillStyle = t.fg; g.font = `700 84px ${font}`;
+  const lines = wrap(g, r.name, X0, 380, W - X0 * 2, 96);
+  let y = 380 + lines * 96 + 250;
+  const big = String(r.weeks);
+  g.font = `800 300px ${font}`; g.fillText(big, X0 - 8, y);
+  g.font = `600 64px ${font}`; g.fillStyle = t.mute; g.fillText(r.weeks > 1 ? "semaines" : "semaine", X0 + measure(g, big, `800 300px ${font}`) + 22, y);
+  y += 140;
+  const stats: [string, string][] = [[fmtKm(r.km), "km"], [fmtNum(r.gain), "m D+"], [fmtDur(r.minutes), "d’effort"]];
+  const colW = (W - X0 * 2) / 3;
+  stats.forEach(([v, u], i) => {
+    const x = X0 + i * colW;
+    g.fillStyle = t.fg; g.font = `700 70px ${font}`; g.fillText(v, x, y);
+    g.fillStyle = t.mute; g.font = `500 30px ${MONO}`; g.fillText(u.toUpperCase(), x, y + 50);
+  });
+  // Une barre par semaine : le temps d'entraînement, la plus grosse semaine en couleur.
+  const top = y + 130, h = 300, n = Math.max(1, r.perWeek.length), gap = 10, bw = Math.max(8, (W - X0 * 2 - gap * (n - 1)) / n);
+  const max = Math.max(60, ...r.perWeek), peak = r.perWeek.indexOf(Math.max(...r.perWeek));
+  r.perWeek.forEach((m, i) => {
+    const bh = Math.max(6, (m / max) * h), x = X0 + i * (bw + gap);
+    g.fillStyle = i === peak ? t.acc : t.fg; g.globalAlpha = i === peak ? 1 : 0.35;
+    g.beginPath(); g.roundRect(x, top + h - bh, bw, bh, Math.min(10, bw / 2)); g.fill();
+  });
+  g.globalAlpha = 1; g.fillStyle = t.mute; g.font = `500 28px ${MONO}`;
+  g.fillText("TEMPS D’ENTRAÎNEMENT PAR SEMAINE", X0, top + h + 56);
+  y = top + h + 150;
+  const facts = [r.result, r.consistency != null ? `${r.consistency} % des séances prévues faites · ${r.runs} sorties` : `${r.runs} sorties`, ...r.facts].filter((x): x is string => !!x);
+  g.font = `500 40px ${font}`;
+  for (const f of facts.slice(0, 4)) {
+    if (y > H - 170) break;
+    g.fillStyle = t.acc; g.beginPath(); g.arc(X0 + 8, y - 13, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = t.fg; wrap(g, f, X0 + 36, y, W - X0 * 2 - 36, 50, 1); y += 70;
+  }
+  footer(g, t);
+  return blobOf(c);
+}

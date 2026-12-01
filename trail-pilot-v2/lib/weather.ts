@@ -9,7 +9,10 @@ import { addDays, diffDays } from "./engine/dates";
  */
 export interface RaceWeather {
   date: string; tMin: number; tMax: number; feelsMax: number; rainProb: number | null; rainMm: number; windMax: number; code: number; label: string;
+  /** Heure par heure, pour aujourd’hui et demain seulement (meilleur créneau pour courir). */
+  hours?: HourWeather[];
 }
+export interface HourWeather { h: number; feels: number; rain: number; wind: number; code: number; day: boolean }
 export const FORECAST_DAYS = 15;
 
 const LABELS: [number[], string][] = [
@@ -58,9 +61,31 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   return (j.results ?? []).map((r) => ({ name: [r.name, r.admin1, r.country].filter(Boolean).join(", ").slice(0, 120), lat: r.latitude, lon: r.longitude }));
 }
 
+/** Heure par heure pour aujourd’hui et demain : ressenti, risque de pluie, vent, temps, jour ou nuit. */
+async function hourly(lat: number, lon: number, today: string): Promise<Map<string, HourWeather[]>> {
+  const q = new URLSearchParams({
+    latitude: lat.toFixed(4), longitude: lon.toFixed(4), timezone: "auto", start_date: today, end_date: addDays(today, 1),
+    hourly: "apparent_temperature,precipitation_probability,wind_speed_10m,weather_code,is_day",
+  });
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const j = (await res.json()) as { hourly?: Record<string, (number | string | null)[]> };
+  const H = j.hourly, out = new Map<string, HourWeather[]>();
+  H?.time?.forEach((t, i) => {
+    const v = (k: string) => (H[k]?.[i] as number | null) ?? null;
+    const feels = v("apparent_temperature");
+    if (feels == null) return;
+    const [date, hm] = String(t).split("T");
+    const list = out.get(date) ?? [];
+    list.push({ h: Number(hm.slice(0, 2)), feels: Math.round(feels), rain: v("precipitation_probability") ?? 0, wind: Math.round(v("wind_speed_10m") ?? 0), code: v("weather_code") ?? 0, day: v("is_day") !== 0 });
+    out.set(date, list);
+  });
+  return out;
+}
+
 /** Prévision jour par jour (15 jours) au lieu d’entraînement, pour corriger les allures des séances. Cache 3 h. */
 export async function trainingForecast(lat: number, lon: number, today: string): Promise<RaceWeather[] | null> {
-  const key = `wxt:${lat.toFixed(2)},${lon.toFixed(2)},${today}`;
+  const key = `wxt2:${lat.toFixed(2)},${lon.toFixed(2)},${today}`;
   const cached = await one<{ value: string; updated_at: number }>("SELECT value, updated_at FROM app_kv WHERE key = ?", [key]);
   if (cached && Date.now() - cached.updated_at < 3 * 3600000) return JSON.parse(cached.value);
   try {
@@ -81,6 +106,8 @@ export async function trainingForecast(lat: number, lon: number, today: string):
       days.push({ date: String(date), tMin: Math.round(v("temperature_2m_min")!), tMax: Math.round(v("temperature_2m_max")!), feelsMax: Math.round(v("apparent_temperature_max") ?? v("temperature_2m_max")!),
         rainProb: v("precipitation_probability_max"), rainMm: Math.round((v("precipitation_sum") ?? 0) * 10) / 10, windMax: Math.round(v("wind_speed_10m_max") ?? 0), code, label: labelOf(code) });
     });
+    const hours = await hourly(lat, lon, today).catch(() => null);
+    if (hours) for (const d of days) if (hours.has(d.date)) d.hours = hours.get(d.date);
     await run("INSERT OR REPLACE INTO app_kv(key, value, updated_at) VALUES (?, ?, ?)", [key, JSON.stringify(days), Date.now()]);
     await recordOk("meteo");
     return days;

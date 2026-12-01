@@ -230,7 +230,7 @@ export async function handleWebhook(e: WebhookEvent) {
   const link = await one<Link>("SELECT * FROM strava_links WHERE athlete_id = ?", [String(e.owner_id)]);
   if (!link) return;
   if (e.object_type === "athlete" && e.updates?.authorized === "false") {
-    await run("DELETE FROM strava_links WHERE user_id = ?", [link.user_id]);
+    await forgetStrava(link.user_id);
     return;
   }
   if (e.object_type !== "activity") return;
@@ -264,13 +264,29 @@ export async function ensureWebhook(origin: string) {
   if (id) await run("INSERT OR REPLACE INTO app_kv(key, value, updated_at) VALUES ('strava_webhook', ?, ?)", [String(id), Date.now()]);
 }
 
+/**
+ * Déconnexion : l'accès est révoqué chez Strava (POST /oauth/revoke, qui remplace /oauth/deauthorize retiré en juin 2027)
+ * et les données venues de Strava sont effacées de Trail Pilot, comme l'exigent les conditions de son API.
+ */
 export async function unlink(userId: number) {
   const link = await one<Link>("SELECT * FROM strava_links WHERE user_id = ?", [userId]);
   if (!link) return;
+  const cfg = stravaConfig();
   try {
     const token = await accessToken(link);
-    await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+    if (cfg) await fetch("https://www.strava.com/oauth/revoke", {
+      method: "POST", body: new URLSearchParams({ token }),
+      headers: { Authorization: `Basic ${Buffer.from(`${cfg.id}:${cfg.secret}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10000),
+    });
   } catch { /* le lien est supprimé de notre côté quoi qu’il arrive */ }
+  await forgetStrava(userId);
+}
+
+/** Efface le lien et toutes les sorties venues de Strava (déconnexion ici ou révocation depuis Strava). */
+async function forgetStrava(userId: number) {
+  await run("UPDATE plan_sessions SET activity_id = NULL WHERE user_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ? AND (source = 'strava' OR strava_id IS NOT NULL))", [userId, userId]);
+  await run("DELETE FROM activities WHERE user_id = ? AND (source = 'strava' OR strava_id IS NOT NULL)", [userId]);
   await run("DELETE FROM strava_links WHERE user_id = ?", [userId]);
 }
 

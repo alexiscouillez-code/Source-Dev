@@ -22,6 +22,8 @@ import { timeline, weeklySummary } from "./engine/timeline";
 import { fuelDay } from "./fuel";
 import { rollSeason } from "./season";
 import { withRecovery } from "./engine/season";
+import { applyInjury, returnState, type ReturnCheck, type ReturnState } from "./engine/injury";
+import { ZONES, type Zone } from "./engine/legs";
 import { HttpError } from "./api";
 import { cleanAnchor, type RaceAnchor } from "./engine/race-anchor";
 
@@ -137,7 +139,7 @@ export async function regeneratePlan(userId: number, today: string) {
   }
   items = withSideRaces(withStrength(items), sides, { start: addDays(today, 1), level: profile.level, ctl: tl.ctl, mainDate: goal && goal.date > today ? goal.date : null });
   const absence = await loadAbsence(userId, today);
-  if (absence) items = applyAbsence(items, absence);
+  if (absence) items = applyAbsence(items, absence, today);
   if (goal && goal.date > today) items = await withFuel(userId, items, today, goal.date, readPlanMeta(await loadGoal(userId))?.estimate ?? null);
   const lr = await loadLearning(userId, today);
   if (!lr.off) items = applyLearning(items, lr.learning, today);
@@ -385,23 +387,32 @@ export async function ownActivity(userId: number, id: number) {
 
 // ---------- Mode imprévu ----------
 export type AbsenceKind = "malade" | "blesse" | "deplacement";
-export interface Absence { kind: AbsenceKind; start: string; end: string }
-/** Période d’imprévu en cours ou à venir (on la garde 14 jours après la fin, le temps de la reprise). */
+export interface Absence { kind: AbsenceKind; start: string; end: string; zone?: Zone | null; pain?: number | null; cross?: boolean; ret?: ReturnState | null }
+/**
+ * Période d’imprévu en cours ou à venir. On la garde 14 jours après la fin, le temps de la reprise ;
+ * après une blessure, jusqu’à la fin des étapes de marche-course (6 semaines au plus).
+ */
 export async function loadAbsence(userId: number, today: string): Promise<Absence | null> {
-  const a = await one<{ kind: AbsenceKind; start_date: string; end_date: string }>("SELECT kind, start_date, end_date FROM absences WHERE user_id = ?", [userId]);
-  if (!a || addDays(a.end_date, 14) < today) return null;
-  return { kind: a.kind, start: a.start_date, end: a.end_date };
+  const a = await one<{ kind: AbsenceKind; start_date: string; end_date: string; zone: string | null; pain: number | null; cross: number | null }>("SELECT kind, start_date, end_date, zone, pain, cross FROM absences WHERE user_id = ?", [userId]);
+  if (!a) return null;
+  if (a.kind !== "blesse") return addDays(a.end_date, 14) < today ? null : { kind: a.kind, start: a.start_date, end: a.end_date };
+  const checks = await all<ReturnCheck>("SELECT date, pain FROM return_checks WHERE user_id = ? AND date > ? ORDER BY date", [userId, a.end_date]);
+  const ret = returnState(checks);
+  if (addDays(a.end_date, 42) < today || (ret.done && (ret.last?.date ?? a.end_date) < addDays(today, -7))) return null;
+  return { kind: a.kind, start: a.start_date, end: a.end_date, zone: a.zone && a.zone in ZONES ? a.zone as Zone : null, pain: a.pain, cross: !!a.cross, ret };
 }
 /**
  * Réorganise le plan autour d’un imprévu :
  *  - malade ou blessé : aucune séance pendant la période ;
  *  - en déplacement : un footing court, si possible, à la place de chaque séance ;
- *  - reprise : 7 jours après une maladie (volume −30 %, pas d’intensité), 10 jours après une blessure
- *    (endurance seule, moitié du volume, sortie longue plafonnée à 45 min).
+ *  - reprise : 7 jours après une maladie (volume −30 %, pas d’intensité) ; après une blessure, voir applyInjury
+ *    (sport sans impact pendant l’arrêt, puis étapes de marche-course selon la douleur).
  * Le reste du plan se recalcule ensuite sur la charge réelle, qui aura baissé.
  */
-export function applyAbsence<T extends { date: string; template: string; title: string; sport: string; durationMin: number; gainM: number | null; rpeTarget: number; description: string; phase: string }>(items: T[], a: Absence): T[] {
-  const back = addDays(a.end, a.kind === "blesse" ? 10 : a.kind === "malade" ? 7 : 0);
+export function applyAbsence<T extends { date: string; template: string; title: string; sport: string; durationMin: number; gainM: number | null; rpeTarget: number; description: string; phase: string }>(items: T[], a: Absence, today = "0000-01-01"): T[] {
+  // Blessure : sport sans impact pendant l'arrêt si possible, puis reprise en marche-course guidée par la douleur.
+  if (a.kind === "blesse") return applyInjury(items, a, a.ret ?? returnState([]), today);
+  const back = addDays(a.end, a.kind === "malade" ? 7 : 0);
   const out: T[] = [];
   for (const i of items) {
     if (i.template === "race") { out.push(i); continue; }
@@ -414,10 +425,6 @@ export function applyAbsence<T extends { date: string; template: string; title: 
         const easy = i.template !== "long" && i.template !== "b2b" && i.template !== "easy";
         out.push({ ...i, template: easy ? "easy" : i.template, title: easy ? "Reprise : endurance" : i.title, durationMin: Math.max(25, Math.round((i.durationMin * 0.7) / 5) * 5), gainM: i.gainM ? Math.round(i.gainM * 0.6) : null, rpeTarget: Math.min(i.rpeTarget, 4),
           description: `Reprise après la maladie : tout en aisance respiratoire, sans intensité. ${easy ? "La séance prévue est remplacée par de l’endurance." : i.description}` });
-      } else if (a.kind === "blesse") {
-        if (i.template === "strength") { out.push(i); continue; }
-        out.push({ ...i, template: "easy", title: "Reprise progressive", sport: i.sport === "velo" ? i.sport : "course", durationMin: Math.max(20, Math.min(45, Math.round((i.durationMin * 0.5) / 5) * 5)), gainM: null, rpeTarget: 3,
-          description: "Reprise après blessure : terrain plat et souple, sans douleur. Si la douleur revient pendant ou le lendemain, arrête et refais un point ; si elle persiste, consulte un professionnel de santé." });
       } else out.push(i);
       continue;
     }

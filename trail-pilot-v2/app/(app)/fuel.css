@@ -92,3 +92,11 @@
   .plate-res, .fuel-rec { animation: bubble-in .4s var(--ease) both; }
   .stepper button:active { transform: scale(.9); }
 }
+
+/* Parcours sur la montre */
+/* Ouverte depuis la fiche de stratégie (panneau, z-index 90) : au-dessus. */
+.sheet-back.ce-back { z-index: 110; }
+.ce-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.strat-actions .btn svg { width: 16px; height: 16px; }
+.ce > .row.between { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+.ce h2 { font-size: clamp(20px, 5.6vw, 26px); }

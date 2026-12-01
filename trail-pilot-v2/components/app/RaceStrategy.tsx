@@ -16,6 +16,8 @@ import type { MapMarker } from "./TrackMap";
 const TrackMap = dynamic(() => import("./TrackMap"), { ssr: false });
 import { parseRouteFile } from "@/lib/activity-file";
 import InfoTip from "./InfoTip";
+import CourseExport from "./CourseExport";
+import { IconWatch } from "./icons";
 
 /** Stratégie de course : profil du tracé, temps de passage par section, ravitaillements et nutrition. */
 export default function RaceStrategy({ route, estimate, onChanged, toast, weather, raceName, raceDate, gear = [], raceId }: {
@@ -33,6 +35,7 @@ export default function RaceStrategy({ route, estimate, onChanged, toast, weathe
   const [start, setStart] = useState("");
   const [finish, setFinish] = useState("");
   const [raceDay, setRaceDay] = useState(false);
+  const [toWatch, setToWatch] = useState(false);
   // Ce qui a été testé à l'entraînement : alimentation et sudation (l'eau par heure devient personnelle).
   const [tested, setTested] = useState<Tested | null>(null);
   useEffect(() => { api<Tested>("/api/fuel/summary").then(setTested).catch(() => setTested(null)); }, []);
@@ -124,6 +127,7 @@ export default function RaceStrategy({ route, estimate, onChanged, toast, weathe
         <button className="btn sm" onClick={() => setRaceDay(true)}>Mode jour de course</button>
           {input}
         <button className="btn ghost sm" onClick={() => window.print()}>Fiche de course</button>
+        <button className="btn ghost sm" onClick={() => (route.line ? setToWatch(true) : toast("Réimporte le GPX du parcours pour l’envoyer sur ta montre : le tracé GPS n’est pas enregistré."))}><IconWatch />Sur ma montre</button>
         <button className="btn ghost sm" disabled={busy} onClick={() => (editAid ? setEditAid(false) : openAid())}>Ravitos et barrières</button>
         <button className="btn ghost sm" disabled={busy} onClick={() => fileRef.current?.click()}>Changer de tracé</button>
         <button className="btn ghost sm" onClick={remove} aria-label="Retirer le tracé">Retirer</button>
@@ -183,6 +187,7 @@ export default function RaceStrategy({ route, estimate, onChanged, toast, weathe
       <p className="muted small" style={{ margin: 0 }}>Un gel ou une barre apporte en général 20 à 30 g de glucides. Teste ta stratégie lors de ta sortie test et de tes sorties longues : rien de nouveau le jour J.</p>
     </Fold>
     {raceDay && <RaceDay route={route} strat={strat} onClose={() => setRaceDay(false)} />}
+    {toWatch && <CourseExport route={route} strat={strat} name={raceName} date={raceDate} toast={toast} onClose={() => setToWatch(false)} />}
     <RaceSheet route={route} strat={strat} name={raceName} date={raceDate} gear={gear} />
     </>
   );

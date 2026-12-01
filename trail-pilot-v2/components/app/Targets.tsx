@@ -3,7 +3,7 @@
 import { fmtPace, sessionTarget } from "@/lib/engine/paces";
 import type { Targets } from "./client";
 import { stepsFor } from "./workout";
-import { conditionsFor, slowed, type DayWeather } from "@/lib/engine/conditions";
+import { bestWindow, clockH, conditionsFor, slowed, type DayWeather, type RunWindow } from "@/lib/engine/conditions";
 
 /** Consigne chiffrée d’une séance : allure sur plat et fréquence cardiaque, tirées de ta VO2max. */
 export function SessionTarget({ targets, template, rpe, duration, title, gain, sport, day }: { targets: Targets | undefined; template: string; rpe: number; duration?: number; title?: string; gain?: number | null; sport?: string; day?: DayWeather | null }) {
@@ -26,11 +26,29 @@ export function SessionTarget({ targets, template, rpe, duration, title, gain, s
     {c && (c.notes.length > 0 || day) && (
       <div className={`cond cond-${c.tone}`}>
         {day && <b className="cond-day">{day.label} · {day.tMin}–{day.tMax} °C{day.feelsMax - day.tMax >= 2 ? ` (${day.feelsMax} ressentis)` : ""}{day.windMax >= 25 ? ` · vent ${day.windMax} km/h` : ""}</b>}
+        {day && duration != null && <WindowLine day={day} duration={duration} />}
         {c.notes.map((n) => <p key={n}>{n}</p>)}
       </div>
     )}
     {duration != null && <Steps targets={targets} template={template} duration={duration} title={title ?? ""} factor={f} />}
     </>
+  );
+}
+
+/** Meilleur créneau du jour pour cette séance (prévision heure par heure, aujourd’hui et demain). */
+function WindowLine({ day, duration }: { day: DayWeather; duration: number }) {
+  const now = new Date();
+  const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const w: RunWindow | null = bestWindow(day.hours, duration, day.date === local ? now.getHours() + 1 : 0);
+  if (!w) return null;
+  const pace = w.factor > 1.005 ? `allure ralentie d’environ ${Math.round((w.factor - 1) * 100)} %` : "allure habituelle";
+  return (
+    <p className="cond-win">
+      <b>Meilleur créneau : {clockH(w.start)} – {clockH(w.end)}</b> · {w.feels} °C ressentis{w.rain >= 20 ? `, pluie ${w.rain} %` : ", sec"}{w.wind >= 25 ? `, vent ${w.wind} km/h` : ""}, {pace}.
+      {w.hottest && ` Évite ${clockH(w.hottest.h)} : ${w.hottest.feels} °C ressentis.`}
+      {w.dark && " Il fera nuit sur une partie de la séance : frontale et vêtements visibles."}
+      {w.storm && " Orages possibles même sur ce créneau : reste près d’un abri."}
+    </p>
   );
 }
 

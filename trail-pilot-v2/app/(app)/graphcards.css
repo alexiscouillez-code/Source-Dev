@@ -196,7 +196,7 @@
 /* Conditions du jour sur une séance */
 .cond { display: grid; gap: 4px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--line); font-size: 13px; }
 .cond p { margin: 0; color: var(--soft, inherit); }
-.cond-day { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; color: var(--mute); font-weight: 500; }
+.cond-day { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; color: var(--soft); font-weight: 500; }
 .cond-chaud { border-color: color-mix(in srgb, var(--lite) 55%, transparent); }
 .cond-tres-chaud { border-color: color-mix(in srgb, var(--danger) 60%, transparent); border-style: solid; }
 .cond-froid { border-color: color-mix(in srgb, var(--rest) 55%, transparent); }

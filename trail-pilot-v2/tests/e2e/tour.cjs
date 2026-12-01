@@ -26,6 +26,9 @@ const textBoxes = (page) => page.evaluate(() => {
     if (e.closest("button:disabled, [aria-disabled=true]")) continue;
     const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
     if (hit && !e.contains(hit) && !hit.contains(e)) continue;
+    // Texte qui passe en partie sous l'en-tête collant (défilement en bas de page) : même chose par le haut.
+    const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + 2)));
+    if (top && !e.contains(top) && !top.contains(e)) continue;
     // Texte qui passe en partie sous la barre du bas (fixe) : son fond mesuré serait celui de la barre.
     const bar = document.querySelector(".bnav"), pill = bar && getComputedStyle(bar).display !== "none" && !bar.classList.contains("is-hidden") ? bar.querySelector(".bnav-pill").getBoundingClientRect() : null;
     if (pill && !e.closest(".bnav") && r.bottom > pill.top - 8) continue;

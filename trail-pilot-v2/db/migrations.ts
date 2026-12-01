@@ -293,4 +293,17 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       `ALTER TABLE goals ADD COLUMN chained INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    tag: "024_injury",
+    statements: [
+      // Mode blessure : zone douloureuse (avec l'accord santé seulement), douleur déclarée (0-10), sport sans impact possible.
+      `ALTER TABLE absences ADD COLUMN zone TEXT`,
+      `ALTER TABLE absences ADD COLUMN pain INTEGER`,
+      `ALTER TABLE absences ADD COLUMN cross INTEGER NOT NULL DEFAULT 0`,
+      // Reprise en marche-course : douleur notée après chaque séance (0-10), qui fait avancer ou reculer les étapes.
+      `CREATE TABLE IF NOT EXISTS return_checks (
+        user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, date TEXT NOT NULL, pain INTEGER NOT NULL,
+        created_at INTEGER NOT NULL, PRIMARY KEY (user_id, date))`,
+    ],
+  },
 ];

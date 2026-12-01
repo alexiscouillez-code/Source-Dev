@@ -156,7 +156,7 @@ function StravaCard({ me, refresh, toast }: P) {
           {err && <p className="note err">{err}</p>}
           <div className="row">
             <button className="btn ghost" disabled={busy} onClick={() => run(async () => { await api("/api/strava/sync", { method: "POST" }); await refresh(); }, "Synchronisation terminée.")}>Synchroniser</button>
-            <button className="btn danger" disabled={busy} onClick={() => { if (confirm("Déconnecter Strava ? Les séances déjà importées restent dans ton journal.")) run(async () => { await api("/api/strava", { method: "DELETE" }); await refresh(); }, "Strava déconnecté."); }}>Déconnecter</button>
+            <button className="btn danger" disabled={busy} onClick={() => { if (confirm("Déconnecter Strava ? Les sorties venues de Strava seront effacées de Trail Pilot (règle de Strava). Celles importées par fichier ou saisies à la main restent.")) run(async () => { await api("/api/strava", { method: "DELETE" }); await refresh(); }, "Strava déconnecté."); }}>Déconnecter</button>
           </div>
         </>
       ) : (

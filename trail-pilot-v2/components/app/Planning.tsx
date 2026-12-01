@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import StrengthButton from "./StrengthButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -11,6 +12,7 @@ import { Fiche, FicheHead, useFiche } from "./Fiche";
 import DaySheet from "./DaySheet";
 import { downloadWorkout } from "./workout";
 import type { Ctx } from "./AppShell";
+import { ZONES } from "@/lib/engine/legs";
 import { api, dayLabel, dayNum, fmtDur, fmtKm, fmtNum, localToday, PRESET_KEY, shortDay, type PlanSession, type Absence, type Review } from "./client";
 import { IconChart, IconCheck, IconFlag, IconPause, IconSkip, IconSync, IconTarget, IconTerrain, IconUndo, IconWatch } from "./icons";
 import HeadActions from "./HeadActions";
@@ -121,10 +123,10 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
         {!v.goal && v.sessions.length > 0 && (
           <section className="card" style={{ marginTop: 14 }}>
             <div className="card-head"><h2>En attendant : entretien</h2><div className="row"><button className="btn ghost sm" onClick={() => setAway(true)}>Imprévu</button><button className="btn ghost sm" onClick={recalc} disabled={busy}>Recalculer</button></div></div>
-            <AbsenceBanner a={isPending("absence") ? null : v.absence ?? null} today={v.today} onEdit={() => setAway(true)} onCancel={cancelAbsence} />
+            <AbsenceBanner a={isPending("absence") ? null : v.absence ?? null} today={v.today} onEdit={() => setAway(true)} onCancel={cancelAbsence} onChecked={noted} toast={toast} />
             <Debriefs today={v.today} rev={rev} toast={toast} onAll={() => go("races")} />
       <LearningCard l={v.learning} onToggle={async (off) => { try { await api("/api/plan", { method: "PATCH", body: { learningOff: off, today: v.today } }); await Promise.all([load(), refresh()]); toast(off ? "Plan d’origine rétabli, sans ajustement." : "Ajustements réactivés."); } catch (e) { toast(e instanceof Error ? e.message : "Erreur"); } }} />
-      {away && <AbsenceSheet a={v.absence ?? null} today={v.today} onClose={() => setAway(false)} onSaved={absenceSaved} />}
+      {away && <AbsenceSheet a={v.absence ?? null} today={v.today} consent={!!me.settings?.healthConsent} onClose={() => setAway(false)} onSaved={absenceSaved} />}
             <p className="muted small" style={{ margin: 0 }}>Sans course choisie, Trail Pilot te propose 3 semaines pour garder ta forme, à partir de ce que tu fais en ce moment.</p>
             <PlanBoard today={v.today} rev={rev} targets={me.targets} actions={actions} onWhere={whereTo} onChanged={noted}>
               <WeekList sessions={v.sessions} weeks={[]} today={me.today} doneByWeek={v.doneByWeek} onStatus={setStatus} targets={me.targets} onWhere={whereTo} onMove={move} actions={actions} onChanged={noted} />
@@ -146,10 +148,10 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
           { id: "race", label: "Changer de course", hint: "Autre course ou autre date", Icon: IconFlag, dialog: true, run: (el) => raceF.open({ refine: false }, el) },
         ]} />
       } />
-      <AbsenceBanner a={isPending("absence") ? null : v.absence ?? null} today={v.today} onEdit={() => setAway(true)} onCancel={cancelAbsence} />
+      <AbsenceBanner a={isPending("absence") ? null : v.absence ?? null} today={v.today} onEdit={() => setAway(true)} onCancel={cancelAbsence} onChecked={noted} toast={toast} />
       <Debriefs today={v.today} rev={rev} toast={toast} onAll={() => go("races")} />
       <LearningCard l={v.learning} onToggle={async (off) => { try { await api("/api/plan", { method: "PATCH", body: { learningOff: off, today: v.today } }); await Promise.all([load(), refresh()]); toast(off ? "Plan d’origine rétabli, sans ajustement." : "Ajustements réactivés."); } catch (e) { toast(e instanceof Error ? e.message : "Erreur"); } }} />
-      {away && <AbsenceSheet a={v.absence ?? null} today={v.today} onClose={() => setAway(false)} onSaved={absenceSaved} />}
+      {away && <AbsenceSheet a={v.absence ?? null} today={v.today} consent={!!me.settings?.healthConsent} onClose={() => setAway(false)} onSaved={absenceSaved} />}
       <RaceHeader p={p} onRefine={(el) => raceF.open({ refine: true }, el)} />
       {(v.nextMains?.length ?? 0) > 0 && (
         <p className="season-next small">
@@ -643,17 +645,62 @@ export function ReviewLine({ r }: { r: Review }) {
 const ABS_LABEL: Record<Absence["kind"], string> = { malade: "Malade", blesse: "Blessé", deplacement: "En déplacement" };
 const ABS_HOW: Record<Absence["kind"], string> = {
   malade: "Pas de séance pendant la période, puis 7 jours de reprise : volume réduit d’un tiers, sans intensité.",
-  blesse: "Pas de séance pendant la période, puis 10 jours de reprise en endurance seule, moitié du volume. Si la douleur persiste, consulte.",
+  blesse: "Pendant la période : repos, ou du sport sans impact si tu le peux. Ensuite, une reprise en marche-course par étapes : après chaque séance, ta note de douleur décide si tu avances. Si la douleur persiste, consulte.",
   deplacement: "Un footing court, si possible, à la place de chaque séance. Rien à rattraper au retour.",
 };
 
-function AbsenceBanner({ a, today, onEdit, onCancel }: { a: Absence | null; today: string; onEdit: () => void; onCancel: () => void }) {
+function AbsenceBanner({ a, today, onEdit, onCancel, onChecked, toast }: { a: Absence | null; today: string; onEdit: () => void; onCancel: () => void; onChecked: () => Promise<void>; toast: (m: string) => void }) {
   if (!a) return null;
   const range = `${dayLabel(a.start, { day: "numeric", month: "short" })} → ${dayLabel(a.end, { day: "numeric", month: "short" })}`;
+  const back = a.kind === "blesse" && a.end < today && a.ret;
   return (
-    <div className="banner absence" style={{ marginBottom: 14 }}>
-      <div><b>Imprévu : {ABS_LABEL[a.kind].toLowerCase()} · {range}</b><div className="small muted">{a.end < today ? "Période terminée, la reprise progressive est en cours. " : ""}{ABS_HOW[a.kind]}</div></div>
+    <div className={`banner absence ${back ? "injury" : ""}`} style={{ marginBottom: 14 }}>
+      <div>
+        <b>Imprévu : {ABS_LABEL[a.kind].toLowerCase()} · {range}</b>
+        {back ? <ReturnSteps a={a} today={today} onChecked={onChecked} toast={toast} />
+          : <div className="small muted">{a.end < today ? "Période terminée, la reprise progressive est en cours. " : ""}{a.kind === "blesse" && a.cross ? "Sport sans impact à la place des séances pendant la période, puis reprise en marche-course par étapes." : ABS_HOW[a.kind]}</div>}
+      </div>
       <div className="row"><button className="btn ghost sm" onClick={onEdit}>Modifier</button><button className="btn ghost sm" onClick={onCancel}>Annuler</button></div>
+    </div>
+  );
+}
+
+const STEP_LABELS = ["1 min de course, 2 min de marche", "2 min de course, 1 min de marche", "4 min de course, 1 min de marche", "8 min de course, 1 min de marche", "20 min de course continue", "30 min de course continue"];
+
+/** Reprise après blessure : étapes de marche-course, et la note de douleur après chaque séance. */
+function ReturnSteps({ a, today, onChecked, toast }: { a: Absence; today: string; onChecked: () => Promise<void>; toast: (m: string) => void }) {
+  const r = a.ret!;
+  const [pain, setPain] = useState<number | null>(r.last?.date === today ? r.last.pain : null);
+  const [busy, setBusy] = useState(false);
+  const cur = Math.min(r.stage, STEP_LABELS.length - 1);
+  async function save() {
+    if (pain == null) return;
+    setBusy(true);
+    try {
+      await api("/api/absence", { method: "PUT", body: { pain, today } });
+      await onChecked();
+      toast(pain <= 3 ? "Noté : prochaine séance à l’étape suivante." : pain <= 5 ? "Noté : tu refais cette étape à la prochaine séance." : "Noté : on recule d’une étape. Si la douleur reste vive, consulte un professionnel de santé.");
+    } catch (e) { toast(e instanceof Error ? e.message : "Erreur"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="ret">
+      <ol className="ret-steps" aria-label={`Reprise en marche-course : étape ${cur + 1} sur ${STEP_LABELS.length}`}>
+        {STEP_LABELS.map((l, i) => <li key={l} className={i < r.stage ? "done" : i === r.stage ? "now" : ""} title={l}><span>{i + 1}</span></li>)}
+      </ol>
+      <p className="small">{r.done ? "Étapes de reprise passées : le plan normal reprend, sans brûler les étapes." : <>Prochaine séance : <b>étape {r.stage + 1}</b>, {STEP_LABELS[r.stage]}.{r.hold ? " Ta dernière note demandait de la refaire." : ""}</>}</p>
+      {r.consult && <p className="small ret-warn" role="alert">La douleur revient ou reste forte : fais le point avec un médecin ou un kiné avant d’aller plus loin.</p>}
+      {!r.done && (
+        <div className="ret-check">
+          <span className="small">Après ta dernière séance de reprise, ta douleur (pendant et ce matin) :</span>
+          <div className="ret-scale" role="radiogroup" aria-label="Douleur de 0 à 10">
+            {Array.from({ length: 11 }, (_, i) => (
+              <button type="button" key={i} role="radio" aria-checked={pain === i} className={`${pain === i ? "on" : ""} ${i <= 3 ? "g" : i <= 5 ? "m" : "h"}`} onClick={() => setPain(i)}><span>{i}</span></button>
+            ))}
+          </div>
+          <button className="btn sm" disabled={pain == null || busy} onClick={save}>{busy ? "Mise à jour…" : r.last?.date === today ? "Modifier ma note" : "Noter"}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -673,24 +720,30 @@ function LearningCard({ l, onToggle }: { l?: View["learning"]; onToggle: (off: b
   );
 }
 
-function AbsenceSheet({ a, today, onClose, onSaved }: { a: Absence | null; today: string; onClose: () => void; onSaved: (msg: string) => Promise<void> }) {
+function AbsenceSheet({ a, today, consent: had, onClose, onSaved }: { a: Absence | null; today: string; consent: boolean; onClose: () => void; onSaved: (msg: string) => Promise<void> }) {
   const [kind, setKind] = useState<Absence["kind"]>(a?.kind ?? "malade");
   const [start, setStart] = useState(a?.start ?? today);
   const [end, setEnd] = useState(a?.end ?? addDaysClient(today, 3));
+  const [pain, setPain] = useState<number>(a?.pain ?? 4);
+  const [zone, setZone] = useState<string | null>(a?.zone ?? null);
+  const [cross, setCross] = useState(a?.cross ?? true);
+  const [consent, setConsent] = useState(had);
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { await api("/api/absence", { method: "POST", body: { kind, start, end, today } }); await onSaved("Plan réorganisé autour de ton imprévu."); }
+    const injury = kind === "blesse" ? { pain, cross, zone: consent ? zone : null, healthConsent: consent && !had } : {};
+    try { await api("/api/absence", { method: "POST", body: { kind, start, end, today, ...injury } }); await onSaved("Plan réorganisé autour de ton imprévu."); }
     catch (e2) { setErr(e2 instanceof Error ? e2.message : "Erreur"); setBusy(false); }
   }
-  return (
+  // Rendue dans <body> : au-dessus de la barre du bas, même quand la fiche est haute (mode blessure).
+  return createPortal(
     <div className="sheet-back" role="dialog" aria-modal="true" aria-labelledby="abs-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="sheet form" onSubmit={submit}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="card-head"><h2 id="abs-title">Un imprévu ?</h2><button type="button" className="link small" onClick={onClose}>Fermer</button></div>
         <div className="picks" role="radiogroup" aria-label="Motif">
           {(Object.keys(ABS_LABEL) as Absence["kind"][]).map((k) => (
-            <label key={k} className={kind === k ? "on" : ""}><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />{ABS_LABEL[k]}</label>
+            <label key={k} className={kind === k ? "on" : ""}><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /><span>{ABS_LABEL[k]}</span></label>
           ))}
         </div>
         <p className="muted small" style={{ margin: 0 }}>{ABS_HOW[kind]}</p>
@@ -698,11 +751,39 @@ function AbsenceSheet({ a, today, onClose, onSaved }: { a: Absence | null; today
           <label className="field">Du<input type="date" value={start} onChange={(e) => setStart(e.target.value)} required /></label>
           <label className="field">Au (inclus)<input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} required /></label>
         </div>
+        {kind === "blesse" && (
+          <div className="inj">
+            <div className="field inj-pain">
+              <span id="inj-pain-l">Douleur aujourd’hui : <b className="mono">{pain}/10</b></span>
+              <input type="range" min={0} max={10} step={1} value={pain} onChange={(e) => setPain(Number(e.target.value))} aria-labelledby="inj-pain-l" aria-valuetext={`${pain} sur 10`} />
+            </div>
+            {pain >= 7 && <p className="small ret-warn" role="alert">Douleur forte : fais-toi examiner avant de reprendre, surtout en cas de gonflement, de boiterie ou de douleur la nuit.</p>}
+            {!had && (
+              <label className="consent">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                <span>J’accepte que Trail Pilot enregistre où j’ai mal pour choisir le sport de remplacement. Je peux retirer cet accord et effacer ces données à tout moment dans Compte.</span>
+              </label>
+            )}
+            {consent && (
+              <>
+                <small>Où ? (facultatif)</small>
+                <div className="zchips">
+                  {Object.entries(ZONES).map(([k, label]) => (
+                    <button type="button" key={k} className={zone === k ? "on" : ""} aria-pressed={zone === k} onClick={() => setZone(zone === k ? null : k)}><span>{label}</span></button>
+                  ))}
+                </div>
+              </>
+            )}
+            <label className="consent">
+              <input type="checkbox" checked={cross} onChange={(e) => setCross(e.target.checked)} />
+              <span>Je peux faire du sport sans impact pendant la période (vélo, natation, aquajogging…), tant qu’il ne réveille pas la douleur.</span>
+            </label>
+          </div>
+        )}
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn" type="submit" disabled={busy}>{busy ? "Réorganisation…" : "Réorganiser mon plan"}</button>
       </form>
-    </div>
-  );
+    </div>, document.body);
 }
 const addDaysClient = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
