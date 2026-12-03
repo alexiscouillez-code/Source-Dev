@@ -6,7 +6,7 @@ import { haptic } from "@/components/haptics";
  * Ne touche qu’aux nœuds texte composés d’un seul nombre, et s’arrête si React change la valeur
  * entre-temps. Rien ne bouge si l’utilisateur a demandé de réduire les animations.
  */
-const SELECTOR = ".g-num, .kpi b, .zbig, .race-time b, .side-goal b, .specs b, .vo2-big, .num-up, .ready-now b, .records b, .db-top b, .gap-v b, .form-facts b, .cal-sum b, .shoe .mono, .gc-big, .rg-line .mono";
+const SELECTOR = ".g-num, .kpi b, .zbig, .race-time b, .side-goal b, .specs b, .vo2-big, .num-up, .ready-now b, .records b, .db-top b, .gap-v b, .form-facts b, .cal-sum b, .shoe .mono, .gc-big, .rg-line .mono, .mtn-score, .prep-grid b";
 /** Durées « 4 h 08 » ou « 45 min » : elles défilent en minutes. */
 const DUR = /^(\d{1,3}) h (\d{2})$|^(\d{1,3}) min$/;
 const NUM = /^([^\d+\-−]*[+\-−]?)(\d[\d\u202f\u00a0 ]*(?:,\d+)?)(\D{0,8})$/;
@@ -87,7 +87,7 @@ export function startCountUps(root: HTMLElement) {
  * entièrement sorti de l’écran, pour que l’animation rejoue au retour. Sans JavaScript ou avec « réduire les
  * animations », rien n’est masqué : la classe « mo » sur <html> conditionne tous les états de départ.
  */
-export const REVEAL = "svg.chart, .radar, .month-bars, .week-bars, .gaps, .zbar, .ready-plot, .shoe-list, .gc-gauge, .gc-ring, .vo2-scale, .cal-grid, .night .glass, .dotprofile, .dotgrid, .radar-dots";
+export const REVEAL = "svg.chart, .radar, .month-bars, .week-bars, .gaps, .zbar, .ready-plot, .shoe-list, .gc-gauge, .gc-ring, .vo2-scale, .cal-grid, .night .glass, .dotprofile, .dotgrid, .radar-dots, .mtn-bars, .prep-bars, .ret-steps, .spec, .mind-list, .plate-ring, .season-strip, .strat-table";
 export function startReveals(root: HTMLElement) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return () => {};
   document.documentElement.classList.add("mo");

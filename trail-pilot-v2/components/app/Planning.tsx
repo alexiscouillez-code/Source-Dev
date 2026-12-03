@@ -688,7 +688,7 @@ function ReturnSteps({ a, today, onChecked, toast }: { a: Absence; today: string
   return (
     <div className="ret">
       <ol className="ret-steps" aria-label={`Reprise en marche-course : étape ${cur + 1} sur ${STEP_LABELS.length}`}>
-        {STEP_LABELS.map((l, i) => <li key={l} className={i < r.stage ? "done" : i === r.stage ? "now" : ""} title={l}><span>{i + 1}</span></li>)}
+        {STEP_LABELS.map((l, i) => <li key={l} className={i < r.stage ? "done" : i === r.stage ? "now" : ""} title={l} style={{ ["--i" as string]: i }}><span>{i + 1}</span></li>)}
       </ol>
       <p className="small">{r.done ? "Étapes de reprise passées : le plan normal reprend, sans brûler les étapes." : <>Prochaine séance : <b>étape {r.stage + 1}</b>, {STEP_LABELS[r.stage]}.{r.hold ? " Ta dernière note demandait de la refaire." : ""}</>}</p>
       {r.consult && <p className="small ret-warn" role="alert">La douleur revient ou reste forte : fais le point avec un médecin ou un kiné avant d’aller plus loin.</p>}

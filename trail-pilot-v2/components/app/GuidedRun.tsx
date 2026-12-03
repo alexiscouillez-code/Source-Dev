@@ -150,7 +150,7 @@ export default function GuidedRun({ s, targets, today, onClose, onSaved, toast }
   const segPct = seg ? Math.min(100, ((seg.sec - (st.done ? 0 : st.left)) / seg.sec) * 100) : 100;
   const elapsed = raw();
   return createPortal(
-    <div className={`gr gr-${phase} gr-${seg?.kind ?? "run"}`} role="dialog" aria-modal="true" aria-labelledby="gr-title">
+    <div className={`gr gr-${phase} gr-${seg?.kind ?? "run"}${phase === "run" && !st.done && st.left <= 3.05 ? " gr-hot" : ""}`} role="dialog" aria-modal="true" aria-labelledby="gr-title">
       <header className="gr-head">
         <div><small>Séance guidée</small><h2 id="gr-title">{s.title}</h2></div>
         <div className="gr-tools">
@@ -161,6 +161,7 @@ export default function GuidedRun({ s, targets, today, onClose, onSaved, toast }
 
       {phase === "done" ? (
         <section className="gr-end" aria-live="polite">
+          <span className="gr-burst burst" aria-hidden="true">{Array.from({ length: 12 }, (_, k) => <i key={k} style={{ ["--a" as string]: `${k * 30}deg` }} />)}</span>
           <p className="gr-big mono">{clock(elapsed)}</p>
           <p>Séance terminée{elapsed < total * 0.8 ? " (arrêtée avant la fin)" : ""}. Comment c’était ?</p>
           <div className="gr-rpe" role="radiogroup" aria-label="Ressenti de 1 à 10">
@@ -174,14 +175,14 @@ export default function GuidedRun({ s, targets, today, onClose, onSaved, toast }
       ) : (
         <>
           <section className="gr-now" aria-live="polite">
-            <p className="gr-kind">{seg?.rep && seg.kind === "work" ? `Répétition ${seg.rep.i} / ${seg.rep.n}` : KIND_LABEL[seg?.kind ?? "run"]}</p>
-            <h3 className="gr-name">{seg?.name}</h3>
+            <p className="gr-kind" key={`k${st.index}`}>{seg?.rep && seg.kind === "work" ? `Répétition ${seg.rep.i} / ${seg.rep.n}` : KIND_LABEL[seg?.kind ?? "run"]}</p>
+            <h3 className="gr-name" key={`n${st.index}`}>{seg?.name}</h3>
             <p className="gr-big mono" aria-label={`Reste ${clock(phase === "ready" ? seg?.sec ?? 0 : st.left)}`}>{clock(phase === "ready" ? seg?.sec ?? 0 : st.left)}</p>
             <div className="gr-bar" aria-hidden="true"><span style={{ width: `${phase === "ready" ? 0 : segPct}%` }} /></div>
             {(p || b) && <p className="gr-target">{p && <b className="mono">{fmtPace(p[0])}–{fmtPace(p[1])} /km</b>}{p && b && " · "}{b && <span className="mono">{b[0]}–{b[1]} bpm</span>}</p>}
             {seg?.notes && <p className="gr-notes">{seg.notes}</p>}
           </section>
-          <p className="gr-next">{next ? <>Ensuite : <b>{next.name}</b>, {clock(next.sec)}</> : "Dernière étape"}</p>
+          <p className="gr-next" key={`x${st.index}`}>{next ? <>Ensuite : <b>{next.name}</b>, {clock(next.sec)}</> : "Dernière étape"}</p>
           <div className="gr-total"><span>Écoulé <b className="mono">{clock(phase === "ready" ? 0 : st.done ? total : Math.min(total, elapsed + run.current.shift))}</b></span><span>Total <b className="mono">{clock(total)}</b></span></div>
           <div className="gr-acts">
             {phase === "ready" && <button type="button" className="btn gr-go" onClick={start}>Démarrer</button>}

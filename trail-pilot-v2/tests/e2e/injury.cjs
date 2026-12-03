@@ -114,6 +114,8 @@ scenario("Blessure : sport sans impact, reprise par étapes ; bilan de préparat
   await page.locator(".race-row", { hasText: "Trail d’automne" }).click();
   await page.waitForSelector(".panel .prep", { timeout: 10000 });
   await still(page); await page.waitForTimeout(500);
+  // Les chiffres défilent jusqu'à leur valeur : on attend la fin du décompte.
+  await page.waitForFunction(() => document.querySelector(".prep-grid > div:nth-child(4) b")?.textContent === "93 %", null, { timeout: 5000 }).catch(() => {});
   const pv = await page.evaluate(() => ({ bars: document.querySelectorAll(".prep-bars span").length, peak: document.querySelectorAll(".prep-bars .peak").length, reg: document.querySelector(".prep-grid > div:nth-child(4) b")?.textContent, facts: [...document.querySelectorAll(".prep .reasons li")].map((l) => l.textContent) }));
   check(pv.bars >= 10 && pv.peak === 1 && pv.reg === "93 %" && pv.facts.some((f) => /jusqu’à 70\sg\/h/.test(f)), "fiche de la course : bilan de préparation", pv);
   await page.locator(".panel .prep").screenshot({ path: `${OUT}/prep.png` });

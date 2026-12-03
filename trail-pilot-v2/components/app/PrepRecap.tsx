@@ -46,7 +46,7 @@ export default function PrepRecap({ raceKey, actual, result, toast }: { raceKey:
         <div><small>Régularité</small><b className="mono">{p.consistency != null ? `${p.consistency} %` : "—"}</b>{p.planned > 0 && <small>{p.done} séances sur {p.planned}</small>}</div>
       </div>
       <div className="prep-bars" role="img" aria-label={`Temps d’entraînement par semaine : ${p.perWeek.map((w) => fmtDur(w.minutes)).join(", ")}`}>
-        {p.perWeek.map((w, i) => <span key={w.monday} className={i === peak ? "peak" : ""} style={{ height: `${Math.max(4, (w.minutes / max) * 100)}%` }} title={`Semaine du ${dayLabel(w.monday, { day: "numeric", month: "short" })} : ${fmtDur(w.minutes)}`} />)}
+        {p.perWeek.map((w, i) => <span key={w.monday} className={i === peak ? "peak" : ""} style={{ height: `${Math.max(4, (w.minutes / max) * 100)}%`, ["--i" as string]: i }} title={`Semaine du ${dayLabel(w.monday, { day: "numeric", month: "short" })} : ${fmtDur(w.minutes)}`} />)}
       </div>
       {facts.length > 0 && <ul className="reasons">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
     </section>

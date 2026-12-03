@@ -25,8 +25,8 @@ export default function RaceSpecifics({ version }: { version: string }) {
       aside={tips.length ? <span className="chip">{tips.map((t) => t.title).join(" · ")}</span> : <span className="chip dim">Rien de particulier</span>}>
       <div className="spec">
         {!tips.length && <p className="soft">Ni chaleur, ni altitude, ni nuit à préparer d’après ce qu’on sait de ta course : le plan reste centré sur la distance et le dénivelé.</p>}
-        {tips.map((t) => (
-          <section key={t.key} className={`spec-item ${t.key}`} aria-labelledby={`spec-${t.key}`}>
+        {tips.map((t, i) => (
+          <section key={t.key} className={`spec-item ${t.key}`} aria-labelledby={`spec-${t.key}`} style={{ ["--i" as string]: i }}>
             <h3 id={`spec-${t.key}`}>{t.title}</h3>
             <p className="spec-line">{t.line}</p>
             <p className="spec-plan"><b>Dans ton plan :</b> {t.plan}</p>

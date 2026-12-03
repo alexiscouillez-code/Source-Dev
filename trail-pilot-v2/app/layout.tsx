@@ -5,6 +5,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./liquid.css";
 import "./cap.css";
+import "./transitions.css";
 import { SITE_URL, SITE_NAME, SITE_DESC } from "@/lib/site";
 import DotDefs from "@/components/DotDefs";
 import GlassTouch from "@/components/GlassTouch";

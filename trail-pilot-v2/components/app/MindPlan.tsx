@@ -46,10 +46,10 @@ export default function MindPlan({ moments, mind, raceDate, startClock, onSaved,
       </div>
       {moments.length > 0 ? (
         <ol className="mind-list">
-          {moments.map((m) => {
+          {moments.map((m, i) => {
             const clk = startClock(m.min);
             return (
-              <li key={m.key}>
+              <li key={m.key} style={{ ["--i" as string]: i }}>
                 <div className="mind-head"><b>{m.title}</b><span className="mono">km {m.km}{m.kmTo != null ? `–${m.kmTo}` : ""} · {fmtDur(Math.round(m.min))}{clk ? ` (${clk})` : ""}</span></div>
                 <p>{m.detail}</p>
                 <label className="field"><span>Ma parade</span><input maxLength={140} value={parades[m.key] ?? ""} placeholder={m.hint} onChange={(e) => setParades({ ...parades, [m.key]: e.target.value })} /></label>

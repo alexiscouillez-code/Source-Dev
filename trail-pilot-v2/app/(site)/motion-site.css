@@ -1,0 +1,57 @@
+/* =========================================================================================================
+   Motion des pages du site hors accueil : pages légales (titre dévoilé, sections qui montent au fil du
+   défilement), connexion et réinitialisation (photo qui respire, panneau en cascade, champs vivants),
+   transitions entre pages (React ViewTransition, classes .tp-page-*). Rien ne bouge si l'appareil demande
+   moins de mouvement.
+   ========================================================================================================= */
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------- Pages légales ---------- */
+  .legal .kicker { display: inline-block; animation: s-up .7s var(--ease) both .05s; }
+  .legal h1 { animation: s-mask 1s var(--ease) both .12s; }
+  .legal > p:first-of-type { animation: s-up .8s var(--ease) both .3s; }
+  @keyframes s-up { from { opacity: 0; transform: translateY(18px); } }
+  @keyframes s-mask { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(24px); } to { opacity: 1; clip-path: inset(0 0 -10% 0); transform: none; } }
+  /* Sections : elles montent quand elles entrent à l'écran (animation pilotée par le défilement, sans script). */
+  @supports (animation-timeline: view()) {
+    .legal > :is(h2, p, ul, ol, table):not(:first-of-type) { animation: s-scroll linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+    .legal > h2 { animation-range: entry 0% entry 35%; }
+    @keyframes s-scroll { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+  }
+  /* Liens du texte : le soulignement se dessine au survol. */
+  .legal a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--ease); }
+  .legal a:hover { background-size: 100% 1px; }
+
+  /* ---------- Connexion et réinitialisation ---------- */
+  .auth-media img { animation: breathe-img 26s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+  @keyframes breathe-img { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1.5%, 1%); } }
+  .auth-media::after { animation: s-fade 1.4s var(--ease) both; }
+  @keyframes s-fade { from { opacity: 0; } }
+  .auth-panel > * { animation: s-up .75s var(--ease) both; }
+  .auth-panel > :nth-child(2) { animation-delay: .08s; }
+  .auth-panel > :nth-child(3) { animation-delay: .16s; }
+  .auth-panel > :nth-child(4) { animation-delay: .24s; }
+  .auth-box h1 { animation: s-mask .9s var(--ease) both .2s; }
+  .auth-form > * { animation: s-up .6s var(--ease) both; }
+  .auth-form > :nth-child(1) { animation-delay: .3s; } .auth-form > :nth-child(2) { animation-delay: .36s; }
+  .auth-form > :nth-child(3) { animation-delay: .42s; } .auth-form > :nth-child(4) { animation-delay: .48s; }
+  .auth-form > :nth-child(n + 5) { animation-delay: .54s; }
+  .auth-form input { transition: border-color .25s, box-shadow .35s var(--ease), background-color .25s; }
+  .auth-form input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ember) 22%, transparent); }
+  .auth-switch button { transition: background-color .35s var(--ease), color .35s, transform .2s; }
+  .auth-switch button:active { transform: scale(.96); }
+  .auth-error { animation: s-nudge .5s var(--ease) both; }
+  @keyframes s-nudge { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-2px); } }
+  .auth-form .btn:active:not([disabled]) { transform: scale(.97); }
+  .auth-form .btn[disabled] { animation: s-wait 1.2s ease-in-out infinite; }
+  @keyframes s-wait { 50% { opacity: .75; } }
+}
+
+/* ---------- Transitions entre pages (navigation dans le site) ---------- */
+::view-transition-old(.tp-page-out) { animation: 160ms ease-in both tp-fade reverse, 320ms ease-in both tp-lift reverse; }
+::view-transition-new(.tp-page-in) { animation: 260ms ease-out 120ms both tp-fade, 520ms cubic-bezier(.2, .7, .1, 1) both tp-rise; }
+@keyframes tp-fade { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+@keyframes tp-lift { from { transform: translateY(-12px); } to { transform: none; } }
+@keyframes tp-rise { from { transform: translateY(22px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.tp-page-out), ::view-transition-new(.tp-page-in) { animation: none; }
+}

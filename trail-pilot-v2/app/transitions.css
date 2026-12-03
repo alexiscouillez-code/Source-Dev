@@ -1,0 +1,13 @@
+/* Changement de page complet (connexion → espace, lien vers une autre page chargée en entier) : l'ancienne page
+   s'efface en reculant, la nouvelle arrive en montant. Typé « tp-doc » pour ne pas toucher aux transitions faites
+   dans la page (onglets, fiches, changement d'apparence), qui gardent leurs propres animations. */
+@view-transition { navigation: auto; types: tp-doc; }
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(tp-doc)::view-transition-old(root) { animation: 200ms ease-in both tp-doc-out; }
+  html:active-view-transition-type(tp-doc)::view-transition-new(root) { animation: 460ms cubic-bezier(.2, .7, .1, 1) 80ms both tp-doc-in; }
+  @keyframes tp-doc-out { to { opacity: 0; transform: scale(.985); } }
+  @keyframes tp-doc-in { from { opacity: 0; transform: translateY(18px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
