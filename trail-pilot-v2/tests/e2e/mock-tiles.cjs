@@ -80,6 +80,15 @@ http.createServer((req, res) => {
       return res.end(JSON.stringify({ status: 1, product: { product_name_fr: 'Gel énergétique citron', brands: 'Montagne', quantity: '32 g', nutriments: { carbohydrates_100g: 78, sodium_100g: 0.15 } } }));
     }
     // Lecture de photo simulée (compatible OpenAI) : étiquette d'une barre, ou assiette pauvre en féculents.
+    // Archives météo (climat habituel) : chaud au sud du 44e parallèle, doux au nord. Fuseau Europe/Paris.
+    if (u.pathname === '/v1/archive') {
+      global.archive = (global.archive || 0) + 1;
+      const lat = Number(u.searchParams.get('latitude')), from = u.searchParams.get('start_date'), to = u.searchParams.get('end_date');
+      const days = []; for (let d = new Date(from + 'T00:00:00Z'); d <= new Date(to + 'T00:00:00Z'); d = new Date(d.getTime() + 864e5)) days.push(d.toISOString().slice(0, 10));
+      const hot = lat < 44;
+      res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ timezone: 'Europe/Paris', daily: { time: days, temperature_2m_max: days.map((_, i) => (hot ? 31 : 19) + (i % 3)), temperature_2m_min: days.map(() => (hot ? 19 : 8)), apparent_temperature_max: days.map((_, i) => (hot ? 33 : 18) + (i % 3)) } }));
+    }
     if (u.pathname === '/v1/chat/completions') {
       global.vision = (global.vision || 0) + 1;
       const label = /étiquette/.test(body);

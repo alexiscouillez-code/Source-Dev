@@ -175,7 +175,10 @@ scenario("Annuler, vibrations, mode automatique, fiches, comparaison, Mes course
   const sw = page.locator(".view-switch button, .seg button", { hasText: "Calendrier" }).first();
   if (await sw.count()) await sw.click();
   await page.waitForTimeout(800);
-  for (let k = 0; k < 2 && !(await page.locator(".cal-day:has(.cal-flag)", { hasText: "" }).count()); k++) { await page.getByRole("button", { name: "Mois précédent" }).click(); await page.waitForTimeout(700); }
+  for (let k = 0; k < 2 && !(await page.locator(".cal-day.past:has(.cal-flag)").count()); k++) { await page.getByRole("button", { name: "Mois précédent" }).click(); await page.waitForTimeout(700); }
+  // Le calendrier d'un autre mois tient dans l'écran du téléphone (le bouton « Aujourd’hui » passe à la ligne).
+  const fit = await page.evaluate(() => { const c = document.querySelector(".cal-grid"); const r = c?.getBoundingClientRect(); return r ? Math.round(r.right) : 0; });
+  check(fit > 0 && fit <= 390, "calendrier d’un autre mois : rien ne dépasse de l’écran", fit);
   const flagged = page.locator(".cal-day.past:has(.cal-flag)").first();
   check(await flagged.count() === 1, "calendrier : le jour d'une course passée est marqué");
   await flagged.click();

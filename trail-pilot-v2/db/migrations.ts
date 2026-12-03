@@ -306,4 +306,13 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
         created_at INTEGER NOT NULL, PRIMARY KEY (user_id, date))`,
     ],
   },
+  {
+    tag: "025_race_mind",
+    statements: [
+      // Plan mental d'une course (par date de course) : pourquoi, mot-clé, parade pour chaque moment dur.
+      `CREATE TABLE IF NOT EXISTS race_mind (
+        user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, race_date TEXT NOT NULL, data TEXT NOT NULL,
+        updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, race_date))`,
+    ],
+  },
 ];

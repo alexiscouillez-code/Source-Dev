@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { openPanel } from "./panel";
 import StrengthButton from "./StrengthButton";
 import { api, dayLabel, fmtDur, fmtKm, fmtNum, SPORT_LABEL, type Absence, type PlanSession, type Targets } from "./client";
-import { IconCheck, IconRuns, IconSkip, IconTerrain, IconUndo, IconWatch } from "./icons";
+import { IconCheck, IconPlay, IconRuns, IconSkip, IconTerrain, IconUndo, IconWatch } from "./icons";
 import { StatusChip } from "./Today";
 import { SessionTarget } from "./Targets";
 import { dayOf, useForecast } from "./useForecast";
 import { downloadWorkout } from "./workout";
+import GuidedRun from "./GuidedRun";
 import { ReviewLine } from "./Planning";
 import { ZONES } from "@/lib/engine/legs";
 import { FicheHead } from "./Fiche";
@@ -124,6 +125,9 @@ function SessionCard({ s, solo, i, today, targets, day, feel, actions, onWhere, 
   const original = s.original ? (JSON.parse(s.original) as { title: string; durationMin: number }) : null;
   const can = movable(s, today);
   const watch = s.template !== "strength" && s.template !== "recovery";
+  const [guided, setGuided] = useState(false);
+  // Séance guidée sur le téléphone : aujourd'hui (ou hier / demain), hors course et renfo.
+  const guide = can && watch && s.template !== "race" && Math.abs((Date.parse(s.date) - Date.parse(today)) / 864e5) <= 1;
   return (
     <article className={`day-sess ev-${kindOf(s.template)}-b`} style={{ ["--i" as string]: i }}>
       {!solo && <div className="row between"><b className="day-sess-t">{s.title}</b><StatusChip status={s.status} /></div>}
@@ -154,6 +158,7 @@ function SessionCard({ s, solo, i, today, targets, day, feel, actions, onWhere, 
       {(can || s.status === "missed" || s.status === "skipped" || (s.status === "done" && !s.activity_id) || (s.original && can)) && (
         <div className="row day-acts">
           {can && <button type="button" className="btn ghost sm where" onClick={() => onWhere(s)}><IconTerrain />Où la faire ?</button>}
+          {guide && <button type="button" className="btn ghost sm where" onClick={() => setGuided(true)}><IconPlay />Séance guidée</button>}
           {can && watch && <button type="button" className="btn ghost sm where" onClick={() => downloadWorkout(s, targets)}><IconWatch />Sur ma montre</button>}
           {can && watch && <button type="button" className="iconbtn sm" aria-label="Comment mettre la séance sur ma montre" onClick={() => window.dispatchEvent(new CustomEvent("tp-watch-help", { detail: "" }))}>?</button>}
           {can && <StrengthButton s={s} onDone={s.template === "strength" ? () => actions.setStatus(s, "done") : undefined} />}
@@ -162,6 +167,7 @@ function SessionCard({ s, solo, i, today, targets, day, feel, actions, onWhere, 
           {s.status === "missed" && <button type="button" className="btn ghost sm" onClick={() => actions.setStatus(s, "done")}><IconCheck />Je l’ai faite</button>}
         </div>
       )}
+      {guided && <GuidedRun s={s} targets={targets} today={today} onClose={() => setGuided(false)} onSaved={async () => { await onChanged(); }} toast={(m) => window.dispatchEvent(new CustomEvent("tp-toast", { detail: m }))} />}
     </article>
   );
 }

@@ -26,6 +26,7 @@ import RaceWeather from "./RaceWeather";
 import SideRaces, { type SideRaceRow } from "./SideRaces";
 import PlanCalendar from "./PlanCalendar";
 import Fold, { FoldRows } from "./Fold";
+import RaceSpecifics from "./RaceSpecifics";
 import Debriefs from "./Debriefs";
 import GearList, { type GearItem } from "./GearList";
 import { calibLabel } from "@/lib/engine/calibration";
@@ -176,6 +177,7 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
       <FoldRows eyebrow="Jusqu’au jour J" title="Ta course en détail" className="plan-rows">
         <RaceStrategy gear={v.goal.gear ?? []} raceName={v.goal.name} raceDate={v.goal.date} route={v.goal.route ?? null} estimate={p.estimate} weather={wx} toast={toast} onChanged={async () => { await Promise.all([load(), refresh()]); }} />
         <RaceWeather key={v.goal.route?.uploadedAt ?? 0} toast={toast} onAdjust={setWx} daysTo={p.race.daysTo} />
+        <RaceSpecifics version={`${v.goal.date}|${v.goal.route?.uploadedAt ?? 0}|${v.goal.route?.startTime ?? ""}`} />
         <GearList key={(v.goal.gear ?? []).map((x) => x.label).join("|")} items={v.goal.gear ?? []} daysTo={p.race.daysTo} toast={toast} />
         <SideRaces races={v.races} today={v.today} mainDate={v.goal.date} toast={toast} onChanged={async () => { await Promise.all([load(), refresh()]); }} />
         <Needs p={p} />

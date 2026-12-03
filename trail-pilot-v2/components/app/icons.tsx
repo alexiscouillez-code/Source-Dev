@@ -41,3 +41,6 @@ export const IconMore = () => <svg {...p}><circle cx="5.5" cy="12" r="1.3" fill=
 export const IconPause = () => <svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M10 9v6M14 9v6" /></svg>;
 /** Importer : flèche qui monte vers un plateau. */
 export const IconUpload = () => <svg {...p}><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5" /></svg>;
+export const IconSunMoon = () => <svg {...p}><circle cx="8" cy="9" r="3.2" /><path d="M8 2.5v1.6M8 14v1.6M1.5 9h1.6M13 9h1.4M3.4 4.4l1.1 1.1M3.4 13.6l1.1-1.1M12.6 4.4l-1.1 1.1" /><path d="M21 15.5A6 6 0 0 1 13.5 8a6 6 0 1 0 7.5 7.5z" /></svg>;
+export const IconPlay = () => <svg {...p}><path d="M7 4.5v15l12-7.5z" /></svg>;
+export const IconMind = () => <svg {...p}><path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.1 2.6 5.3.6.5 1 1.3 1 2.1V20h6.8v-2.6c0-.8.4-1.6 1-2.1C17.8 14.1 19 12.4 19 10a7 7 0 0 0-7-7z" /><path d="M9.5 10.5l2 2 3.5-4" /></svg>;

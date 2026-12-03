@@ -17,6 +17,8 @@ const TrackMap = dynamic(() => import("./TrackMap"), { ssr: false });
 import { parseRouteFile } from "@/lib/activity-file";
 import InfoTip from "./InfoTip";
 import CourseExport from "./CourseExport";
+import MindPlan, { useMind } from "./MindPlan";
+import { hardMoments, type MindData, type Moment } from "@/lib/engine/mind";
 import { IconWatch } from "./icons";
 
 /** Stratégie de course : profil du tracé, temps de passage par section, ravitaillements et nutrition. */
@@ -36,11 +38,15 @@ export default function RaceStrategy({ route, estimate, onChanged, toast, weathe
   const [finish, setFinish] = useState("");
   const [raceDay, setRaceDay] = useState(false);
   const [toWatch, setToWatch] = useState(false);
+  const { mind, setMind, nights, setNights } = useMind(raceDate);
+  // Nuit pendant la course principale (spécificités) : un moment dur de plus dans le plan mental.
+  useEffect(() => { if (raceId) return; api<{ status: string; specifics?: { night: { nights: { kmFrom: number; kmTo: number }[] } | null } }>("/api/specifics").then((r) => setNights(r.specifics?.night?.nights ?? [])).catch(() => {}); }, [raceId, route?.startTime, route?.uploadedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ce qui a été testé à l'entraînement : alimentation et sudation (l'eau par heure devient personnelle).
   const [tested, setTested] = useState<Tested | null>(null);
   useEffect(() => { api<Tested>("/api/fuel/summary").then(setTested).catch(() => setTested(null)); }, []);
   const water = useMemo(() => (tested?.sweat ? personalWater(tested.sweat.rate, tested.sweat.band, weather?.tone) : null), [tested, weather]);
   const strat = useMemo(() => (route ? buildStrategy(route, estimate, weather, { water }) : null), [route, estimate, weather, water]);
+  const moments = useMemo(() => (route && strat ? hardMoments(route, strat, nights) : []), [route, strat, nights]);
   const map = useMemo(() => {
     if (!route?.line) return null;
     try {
@@ -185,10 +191,11 @@ export default function RaceStrategy({ route, estimate, onChanged, toast, weathe
       </div>
       <FuelTested perHour={strat.perHour.carbs} t={tested} water={water} />
       <p className="muted small" style={{ margin: 0 }}>Un gel ou une barre apporte en général 20 à 30 g de glucides. Teste ta stratégie lors de ta sortie test et de tes sorties longues : rien de nouveau le jour J.</p>
+      {raceDate && <MindPlan moments={moments} mind={mind} raceDate={raceDate} startClock={(m) => clockAt(route.startTime, m)} onSaved={setMind} toast={toast} />}
     </Fold>
-    {raceDay && <RaceDay route={route} strat={strat} onClose={() => setRaceDay(false)} />}
-    {toWatch && <CourseExport route={route} strat={strat} name={raceName} date={raceDate} toast={toast} onClose={() => setToWatch(false)} />}
-    <RaceSheet route={route} strat={strat} name={raceName} date={raceDate} gear={gear} />
+    {raceDay && <RaceDay route={route} strat={strat} mind={mind} moments={moments} onClose={() => setRaceDay(false)} />}
+    {toWatch && <CourseExport route={route} strat={strat} name={raceName} date={raceDate} mind={mind} moments={moments} toast={toast} onClose={() => setToWatch(false)} />}
+    <RaceSheet route={route} strat={strat} name={raceName} date={raceDate} gear={gear} mind={mind} moments={moments} />
     </>
   );
 }
@@ -286,7 +293,7 @@ const carryTxt = (s: Strategy["sections"][number]) =>
  * Fiche de course imprimable (bouton « Fiche de course ») : une page A4 à glisser dans le sac ou à scotcher
  * sur la flasque. Invisible à l’écran ; à l’impression, seule cette fiche sort.
  */
-function RaceSheet({ route, strat, name, date, gear }: { route: RaceRoute; strat: Strategy; name?: string; date?: string; gear: { label: string; checked: boolean }[] }) {
+function RaceSheet({ route, strat, name, date, gear, mind, moments }: { route: RaceRoute; strat: Strategy; name?: string; date?: string; gear: { label: string; checked: boolean }[]; mind: MindData; moments: Moment[] }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHost(document.body); }, []);
   if (!host) return null;
@@ -318,6 +325,13 @@ function RaceSheet({ route, strat, name, date, gear }: { route: RaceRoute; strat
       <p>Au départ, emporte : {carryTxt(strat.sections[0])} pour la 1re section. Total course : {strat.totals.carbs[0]}–{strat.totals.carbs[1]} g de glucides, {(strat.totals.water[0] / 1000).toFixed(1).replace(".", ",")}–{(strat.totals.water[1] / 1000).toFixed(1).replace(".", ",")} L d’eau.</p>
       {tight.length > 0 && <p><b>Points serrés :</b> {tight.map((s) => `${s.label} (${marginTxt(s.margin!)})`).join(", ")}. Pars prudemment et ne t’attarde pas aux ravitos qui précèdent.</p>}
       {gear.length > 0 && <div className="sheet-gear"><b>Matériel obligatoire</b><ul>{gear.map((g) => <li key={g.label}>☐ {g.label}</li>)}</ul></div>}
+      {(mind.word || mind.why || Object.keys(mind.parades).length > 0) && (
+        <div className="sheet-mind">
+          <b>Plan mental{mind.word ? ` · mot-clé : « ${mind.word} »` : ""}</b>
+          {mind.why && <p>Pourquoi je cours : {mind.why}</p>}
+          <ul>{moments.filter((m) => mind.parades[m.key]).map((m) => <li key={m.key}>{m.title} (km {m.km}{m.kmTo != null ? `–${m.kmTo}` : ""}) : {mind.parades[m.key]}</li>)}</ul>
+        </div>
+      )}
       <p className="foot">1 gel ≈ 25 g de glucides (ou l’équivalent en boisson, barre, compote). 1 flasque = 500 ml. Trail Pilot · estimation d’après ta forme et le profil du parcours. Mange et bois avant d’avoir faim ou soif ; rien de nouveau le jour J.</p>
     </div>, host);
 }

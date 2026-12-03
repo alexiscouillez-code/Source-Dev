@@ -54,6 +54,8 @@ export const PUT = withUser(async (user, req) => {
     await regeneratePlan(user.id, resolveToday(typeof b.today === "string" ? b.today : null));
     return json({ ok: true, replanned: true });
   }
+  // Même distance : le tracé peut changer l'altitude ou le lieu (chaleur, nuit), donc les séances spécifiques.
+  await regeneratePlan(user.id, resolveToday(typeof b.today === "string" ? b.today : null));
   return json({ ok: true, replanned: false });
 });
 
@@ -65,9 +67,12 @@ export const PATCH = withUser(async (user, req) => {
   if (!row?.route) throw new HttpError(400, "Importe d’abord le tracé de ta course.");
   const route = JSON.parse(row.route);
   if (b.aid !== undefined) route.aid = cleanAid(b.aid, route.distanceKm);
+  const before = route.startTime ?? null;
   if (b.startTime !== undefined) route.startTime = typeof b.startTime === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(b.startTime) ? b.startTime : null;
   if (b.finishCutoff !== undefined) { const f = Number(b.finishCutoff); route.finishCutoff = Number.isFinite(f) && f > 0 && f <= 10000 ? Math.round(f) : null; }
   await run(`UPDATE ${t.table} SET route = ? WHERE ${t.where}`, [JSON.stringify(route), ...t.args]);
+  // L'heure de départ place la nuit pendant la course : les sorties à la frontale en dépendent.
+  if (!t.next && (route.startTime ?? null) !== before) await regeneratePlan(user.id, resolveToday(new URL(req.url).searchParams.get("today")));
   return json({ ok: true });
 });
 

@@ -22,13 +22,15 @@ import { timeline, weeklySummary } from "./engine/timeline";
 import { fuelDay } from "./fuel";
 import { rollSeason } from "./season";
 import { withRecovery } from "./engine/season";
+import { applySpecifics } from "./engine/specifics";
+import { loadSpecifics } from "./specifics";
 import { applyInjury, returnState, type ReturnCheck, type ReturnState } from "./engine/injury";
 import { ZONES, type Zone } from "./engine/legs";
 import { HttpError } from "./api";
 import { cleanAnchor, type RaceAnchor } from "./engine/race-anchor";
 
 export interface ProfileRow { hr_max: number | null; hr_rest: number | null; vo2_watch: number | null; vdot_ref?: number | null; days_per_week: number; long_day: number; max_weekly_minutes: number | null; level: Level; weight_kg?: number | null }
-export interface GoalRow { name: string; date: string; distance_km: number | null; gain_m: number | null; plan_meta?: string | null; route?: string | null; gear?: string | null; anchor?: string | null }
+export interface GoalRow { name: string; date: string; distance_km: number | null; gain_m: number | null; plan_meta?: string | null; route?: string | null; gear?: string | null; anchor?: string | null; place?: string | null }
 export interface ActivityRow { id: number; date: string; sport: Sport; name: string | null; duration_min: number; distance_km: number | null; gain_m: number | null; loss_m: number | null; avg_hr: number | null; max_hr: number | null; rpe: number | null; source: string; strava_id: string | null; analysis?: string | null; check_state?: number | null }
 export interface PlanRow { id: number; date: string; template: string; title: string; sport: string; duration_min: number; gain_m: number | null; rpe_target: number; description: string; phase: string; status: string; activity_id: number | null; locked: number; original: string | null }
 export interface CheckinRow { date: string; sleep: number; legs: number; motivation: number; pain: 0 | 1 | 2; note: string | null; pain_zones?: string | null; sleep_h?: number | null; rhr?: number | null; hrv?: number | null }
@@ -61,7 +63,7 @@ export const physioOf = (p: { hr_max: number | null; hr_rest: number | null; vo2
   ({ hrMax: p.hr_max, hrRest: p.hr_rest, vdot: p.vo2_watch ?? p.vdot_ref ?? null });
 export const loadSideRaces = (userId: number) =>
   all<SideRace & { id: number }>("SELECT id, name, date, distance_km AS distanceKm, gain_m AS gainM, priority FROM side_races WHERE user_id = ? ORDER BY date", [userId]);
-export const loadGoal = (userId: number) => one<GoalRow>("SELECT name, date, distance_km, gain_m, plan_meta, route, gear, anchor FROM goals WHERE user_id = ?", [userId]);
+export const loadGoal = (userId: number) => one<GoalRow>("SELECT name, date, distance_km, gain_m, plan_meta, route, gear, anchor, place FROM goals WHERE user_id = ?", [userId]);
 export type GearItem = { label: string; checked: boolean };
 export const readGear = (g: { gear?: string | null } | null | undefined): GearItem[] => { try { const a = g?.gear ? JSON.parse(g.gear) : []; return Array.isArray(a) ? a : []; } catch { return []; } };
 /** Repères du temps de course enregistrés avec la course (résultat de référence, terrain, vainqueur précédent). */
@@ -138,6 +140,11 @@ export async function regeneratePlan(userId: number, today: string) {
     if (prevMain) items = withRecovery(items, prevMain, today).items;
   }
   items = withSideRaces(withStrength(items), sides, { start: addDays(today, 1), level: profile.level, ctl: tl.ctl, mainDate: goal && goal.date > today ? goal.date : null });
+  // Spécificités de la course (chaleur, altitude, nuit) : avant l'imprévu, qui remplace ensuite les séances de sa période.
+  if (goal && goal.date > today) {
+    const sp = await loadSpecifics(userId, goal, readPlanMeta(await loadGoal(userId))?.estimate ?? null).catch(() => null);
+    if (sp) items = applySpecifics(items, sp.specifics, goal.date, today);
+  }
   const absence = await loadAbsence(userId, today);
   if (absence) items = applyAbsence(items, absence, today);
   if (goal && goal.date > today) items = await withFuel(userId, items, today, goal.date, readPlanMeta(await loadGoal(userId))?.estimate ?? null);

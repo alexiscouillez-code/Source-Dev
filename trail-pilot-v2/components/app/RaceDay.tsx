@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { MindData, Moment } from "@/lib/engine/mind";
 import { fmtDur, fmtNum } from "./client";
 import { buzz, motionOk } from "./motion";
 import { decodePolyline } from "@/lib/polyline";
@@ -21,7 +22,7 @@ const kmTxt = (k: number) => String(Math.round(k * 10) / 10).replace(".", ",");
  * Mode jour de course : écran plein, lisible en courant. Chrono, position estimée (ou GPS), prochain ravito
  * avec l’heure d’arrivée prévue, avance ou retard sur le plan, rappels pour manger et boire, écran maintenu allumé.
  */
-export default function RaceDay({ route, strat, onClose }: { route: RaceRoute; strat: Strategy; onClose: () => void }) {
+export default function RaceDay({ route, strat, mind, moments = [], onClose }: { route: RaceRoute; strat: Strategy; mind?: MindData; moments?: Moment[]; onClose: () => void }) {
   const [st, setSt] = useState<Saved>(fresh);
   const [now, setNow] = useState(() => Date.now());
   const [gpsKm, setGpsKm] = useState<number | null>(null);
@@ -151,6 +152,17 @@ export default function RaceDay({ route, strat, onClose }: { route: RaceRoute; s
           return <span className={`rd-cut ${m < 0 ? "bad" : m < 20 ? "warn" : ""}`}>Barrière {hhmm(st.start + st.pauseTotal + cutoff * 60000)} · {m < 0 ? `${fmtDur(-m)} de retard` : `marge ${fmtDur(m)}`}</span>;
         })()}
       </div>
+      {(() => {
+        // Plan mental : le moment dur en cours ou à venir (dans les 5 km), avec la parade prévue, et le mot-clé.
+        const m = moments.find((x) => mind?.parades[x.key] && km >= x.km - 5 && km <= (x.kmTo ?? x.km + 3));
+        if (!m && !mind?.word) return null;
+        return (
+          <div className="rd-mind">
+            {mind?.word && <b className="rd-word">« {mind.word} »</b>}
+            {m && <span><small>{km < m.km ? `Dans ${kmTxt(m.km - km)} km` : "Maintenant"} · {m.title}</small>{mind!.parades[m.key]}</span>}
+          </div>
+        );
+      })()}
       {alert && <button className="rd-alert" onClick={() => setAlert(null)}>{alert}<small>Toucher pour fermer</small></button>}
       <div className="rd-actions">
         <button className={`btn ${running ? "ghost" : ""} rd-main`} onClick={pressMain} disabled={count != null}>{st.start == null ? "Départ" : running ? "Pause" : "Reprendre"}</button>

@@ -6,9 +6,13 @@
 import { decodePolyline } from "../polyline";
 import { ENUM, Fit, S32, STR, U16, U32, U32Z, U8, fitTime, semi, type Field } from "../fit-writer";
 import type { RaceRoute, Strategy } from "./strategy";
+import type { MindData, Moment } from "./mind";
+
+/** Plan mental à ajouter au parcours : chaque moment dur qui a une parade devient un point. */
+export interface MindMarks { mind?: MindData | null; moments?: Moment[] }
 
 export interface TrackPoint { lat: number; lon: number; km: number; ele: number; /** Minutes depuis le départ (estimation médiane) */ min: number }
-export type MarkKind = "aid" | "eat";
+export type MarkKind = "aid" | "eat" | "mind";
 export interface CourseMark { kind: MarkKind; km: number; min: number; lat: number; lon: number; ele: number; name: string; desc: string }
 
 /** Rappel pour manger : toutes les 40 minutes environ, pas trop près d’un ravito. */
@@ -65,7 +69,7 @@ const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).tri
 const hm = (m: number) => `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, "0")}`;
 
 /** Ravitaillements (avec passage prévu et ce qu’il faut prendre jusqu’au suivant) et rappels pour manger. */
-export function courseMarks(route: RaceRoute, strat: Strategy, track = courseTrack(route, strat)): CourseMark[] {
+export function courseMarks(route: RaceRoute, strat: Strategy, track = courseTrack(route, strat), extra: MindMarks = {}): CourseMark[] {
   if (!track.length) return [];
   const { minAt, kmAt } = timeline(strat);
   const marks: CourseMark[] = [];
@@ -88,6 +92,12 @@ export function courseMarks(route: RaceRoute, strat: Strategy, track = courseTra
     const km = kmAt(t), p = at(track, km);
     marks.push({ kind: "eat", km, min: t, lat: p.lat, lon: p.lon, ele: p.ele, name: `Manger ${grams} g`, desc: `Environ ${hm(t)} de course : ${grams} g de glucides (un gel ou une barre) et quelques gorgées.` });
   }
+  for (const m of extra.moments ?? []) {
+    const parade = extra.mind?.parades[m.key];
+    if (!parade) continue;
+    const p = at(track, m.km);
+    marks.push({ kind: "mind", km: m.km, min: minAt(m.km), lat: p.lat, lon: p.lon, ele: p.ele, name: short(extra.mind?.word || m.title, 15), desc: `${m.title} : ${parade}` });
+  }
   return marks.sort((a, b) => a.km - b.km);
 }
 
@@ -95,10 +105,10 @@ const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const c6 = (n: number) => n.toFixed(6);
 
 /** GPX 1.1 : le tracé et des points d’étape pour les ravitos et les rappels. */
-export function courseGpx(name: string, route: RaceRoute, strat: Strategy): string {
+export function courseGpx(name: string, route: RaceRoute, strat: Strategy, extra: MindMarks = {}): string {
   const track = courseTrack(route, strat);
-  const marks = courseMarks(route, strat, track);
-  const wpt = marks.map((m) => `  <wpt lat="${c6(m.lat)}" lon="${c6(m.lon)}"><ele>${m.ele}</ele><name>${xml(m.name)}</name><desc>${xml(m.desc)}</desc><sym>${m.kind === "aid" ? "Food Source" : "Flag, Blue"}</sym><type>${m.kind === "aid" ? "Ravitaillement" : "Rappel alimentation"}</type></wpt>`);
+  const marks = courseMarks(route, strat, track, extra);
+  const wpt = marks.map((m) => `  <wpt lat="${c6(m.lat)}" lon="${c6(m.lon)}"><ele>${m.ele}</ele><name>${xml(m.name)}</name><desc>${xml(m.desc)}</desc><sym>${m.kind === "aid" ? "Food Source" : m.kind === "mind" ? "Flag, Red" : "Flag, Blue"}</sym><type>${m.kind === "aid" ? "Ravitaillement" : m.kind === "mind" ? "Plan mental" : "Rappel alimentation"}</type></wpt>`);
   const trk = track.map((p) => `      <trkpt lat="${c6(p.lat)}" lon="${c6(p.lon)}"><ele>${p.ele}</ele></trkpt>`);
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -120,9 +130,9 @@ export function courseGpx(name: string, route: RaceRoute, strat: Strategy): stri
  * les ravitos et les rappels sont des points de parcours qui s’annoncent à l’approche.
  * `startMs` : heure de départ (par défaut, maintenant).
  */
-export function courseFit(name: string, route: RaceRoute, strat: Strategy, startMs = Date.now()): Uint8Array {
+export function courseFit(name: string, route: RaceRoute, strat: Strategy, startMs = Date.now(), extra: MindMarks = {}): Uint8Array {
   const track = courseTrack(route, strat);
-  const marks = courseMarks(route, strat, track);
+  const marks = courseMarks(route, strat, track, extra);
   if (!track.length) throw new Error("Tracé GPS manquant");
   const t0 = fitTime(startMs), ts = (min: number) => t0 + Math.round(min * 60);
   const last = track[track.length - 1];
@@ -155,7 +165,7 @@ export function courseFit(name: string, route: RaceRoute, strat: Strategy, start
 
   const CP: Field[] = [[254, 2, U16], [1, 4, U32], [2, 4, S32], [3, 4, S32], [4, 4, U32], [5, 1, ENUM], [6, 24, STR]];
   f.def(5, 32, CP);
-  marks.forEach((m, i) => f.msg(5, CP, [i, ts(m.min), semi(m.lat), semi(m.lon), Math.round(m.km * 100000), m.kind === "aid" ? 28 : 32, m.name]));
+  marks.forEach((m, i) => f.msg(5, CP, [i, ts(m.min), semi(m.lat), semi(m.lon), Math.round(m.km * 100000), m.kind === "aid" ? 28 : m.kind === "mind" ? 0 : 32, m.name]));
 
   f.msg(3, EV, [Math.max(prev, ts(last.min)), 0, 4, 0]);
   return f.bytes();

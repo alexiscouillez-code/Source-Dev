@@ -209,8 +209,9 @@
 .view-switch button.on { background: var(--snow); color: var(--ink); font-weight: 600; }
 .view-switch button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .cal { display: grid; gap: 12px; }
-.cal-nav { display: flex; align-items: center; gap: 8px; }
-.cal-nav h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; min-width: 9.5em; text-align: center; }
+/* Sur téléphone, « Aujourd’hui » passe à la ligne au lieu d’élargir le calendrier hors de l’écran. */
+.cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cal-nav h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; min-width: min(9.5em, calc(100% - 104px)); text-align: center; }
 .cal-nav .iconbtn { font-size: 22px; line-height: 1; }
 .cal-nav .btn { margin-left: auto; }
 .cal-move { margin: 0; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--ember); font-size: 13.5px; }

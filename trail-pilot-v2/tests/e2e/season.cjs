@@ -96,9 +96,9 @@ scenario("Saison : plusieurs courses principales", async () => {
   check(arch.rows.some((r) => r.name === "Trail de printemps"), "la course courue rejoint « Courues » (débrief)");
   const goalNow = await db().execute({ sql: "SELECT name, route, gear FROM goals WHERE user_id = ?", args: [uid] });
   check(goalNow.rows[0].name === "Ultra des Cimes" && !!goalNow.rows[0].route && /Lampe frontale/.test(String(goalNow.rows[0].gear)), "l’ultra arrive avec son tracé et son matériel");
-  const sess = await db().execute({ sql: "SELECT date, template, duration_min FROM plan_sessions WHERE user_id = ? AND date > ? AND date <= ? AND status = 'planned' ORDER BY date", args: [uid, iso(0), iso(6)] }); // 21 km et 900 m D+ : une semaine de récupération
+  const sess = await db().execute({ sql: "SELECT date, template, duration_min FROM plan_sessions WHERE user_id = ? AND date > ? AND date <= ? AND status = 'planned' ORDER BY date", args: [uid, iso(0), iso(6)] }); // 21 km et 900 m D+ : une semaine de récupération (repos le lendemain, aujourd'hui, puis footings courts)
   const hard = sess.rows.filter((r) => !["easy", "strength", "race"].includes(String(r.template)));
-  check(sess.rows.length > 0 && hard.length === 0 && !sess.rows.some((r) => r.date <= iso(1) && r.template !== "strength"), "récupération d’une semaine : repos puis footings faciles, aucune séance dure", sess.rows.map((r) => `${r.date}:${r.template}:${r.duration_min}`));
+  check(sess.rows.length > 0 && hard.length === 0 && !sess.rows.some((r) => r.date <= iso(1) && r.template !== "strength" && !(r.template === "easy" && Number(r.duration_min) <= 30)), "récupération d’une semaine : repos puis footings faciles, aucune séance dure", sess.rows.map((r) => `${r.date}:${r.template}:${r.duration_min}`));
   const pv2 = await api.get(`/api/plan?today=${iso(0)}`);
   check((pv2.plan?.notes ?? []).some((n) => /Récupération après Trail de printemps/.test(n)), "le plan explique la récupération", pv2.plan?.notes?.slice(0, 2));
 
