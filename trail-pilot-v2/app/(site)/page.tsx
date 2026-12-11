@@ -1,5 +1,6 @@
 import Hero from "@/components/Hero";
 import Decision from "@/components/Decision";
+import WaterGlass from "@/components/WaterGlass";
 import MotionRoot from "@/components/MotionRoot";
 import { Nav, Footer } from "@/components/Chrome";
 import { SITE_URL, SITE_DESC } from "@/lib/site";
@@ -125,6 +126,16 @@ export default function Home() {
             <div className="num" data-count="3"><b data-n>0</b><span>réponses possibles : OK, allège, récup</span></div>
             <div className="num" data-count="0" data-suffix=" €"><b data-n>0 €</b><span>aucune carte bancaire, jamais demandée</span></div>
           </div>
+        </section>
+
+        {/* Respiration avant la course : un panneau de verre posé sur un jardin zen, dont la surface ondule comme de l'eau. */}
+        <section className="calm" aria-labelledby="calm-title">
+          <WaterGlass className="calm-water" panelClassName="calm-panel" tint="#d8e6ff" opacity={0.08} blur={12} intensity={1} audioToggle ambient label="Avant chaque sortie">
+            <span className="calm-kicker">Avant chaque sortie</span>
+            <h2 id="calm-title">Une respiration. <em>Dix secondes.</em></h2>
+            <p>Sommeil, jambes, envie : trois réponses, et le plan du jour s’ajuste. Le reste du temps, Trail Pilot se fait oublier.</p>
+            <small className="calm-hint" aria-hidden="true">Passe la main (ou le doigt) sur le verre.</small>
+          </WaterGlass>
         </section>
 
         <section className="sec" id="demarrer" aria-labelledby="steps-title">

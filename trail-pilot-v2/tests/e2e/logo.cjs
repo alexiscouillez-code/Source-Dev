@@ -14,8 +14,12 @@ scenario("Logo animé, pas de fond animé", async () => {
     const s = await page.evaluate(() => ({
       logo: (() => { const n = document.querySelector(".logo .cap-needle"); return n ? getComputedStyle(n).animationName : null; })(),
       grass: !!document.querySelector(".grass"),
-      webgl: [...document.querySelectorAll("canvas")].length,
+      // Seul le verre d'eau de l'accueil (section « Avant chaque sortie ») a droit à un canvas, et pas en fond de page.
+      webgl: [...document.querySelectorAll("canvas")].filter((c) => !c.closest(".wg")).length,
+      water: document.querySelectorAll(".wg canvas").length,
+      rendu: document.querySelector(".wg")?.classList.contains("wg-live") ?? null,
     }));
+    if (path === "/") check(s.water === 1 && s.rendu === false, "/ : verre d’eau présent, sans WebGL sur rendu logiciel (verre CSS à la place)", s);
     check(s.logo === "cap-seek", `${path} : le logo « Le cap » est animé`, s.logo);
     check(!s.grass && s.webgl === 0, `${path} : pas de fond animé derrière la page`, s);
     await page.screenshot({ path: `${OUT}/logo${path.replace(/\W/g, "-")}.png` });

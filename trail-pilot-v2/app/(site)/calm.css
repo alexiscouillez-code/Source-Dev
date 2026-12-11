@@ -1,0 +1,11 @@
+/* Section « Avant chaque sortie » : verre d'eau sur jardin zen (components/WaterGlass). */
+.calm { position: relative; }
+.calm-water { min-height: clamp(560px, 92vh, 860px); padding: clamp(28px, 6vw, 80px) 20px; }
+.calm-panel { width: min(620px, 100%); padding: clamp(28px, 5vw, 52px); display: grid; gap: 18px; text-align: left; }
+.calm-kicker { font: 600 12px var(--mono, ui-monospace, monospace); letter-spacing: .16em; text-transform: uppercase; color: #f4f1eacc; }
+.calm-panel h2 { margin: 0; font-family: var(--display); font-size: clamp(34px, 5.4vw, 60px); line-height: 1; letter-spacing: -.035em; color: #f8f5ef; text-wrap: balance; }
+.calm-panel h2 em { font-style: normal; color: #ffb48f; }
+.calm-panel p { margin: 0; font-size: clamp(16px, 1.6vw, 19px); line-height: 1.55; color: #e9e5dd; max-width: 46ch; }
+.calm-hint { color: #f4f1ea99; font-size: 13px; letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) { .calm-hint { display: none; } }
+.calm .wg-sound { left: 20px; right: auto; bottom: 20px; }
