@@ -102,6 +102,8 @@ export function nightDuring(o: { date: string; startTime: string | null; minutes
 // ---------- Séances adaptées ----------
 interface Item { date: string; template: string; title: string; sport: string; durationMin: number; description: string; phase: string }
 const RUN = (i: Item) => (i.sport === "trail" || i.sport === "course") && (i.template === "easy" || i.template === "long" || i.template === "b2b");
+/** Grosse sortie de la semaine : sortie longue, sortie test, ou premier jour d'un enchaînement (formats longs). */
+const LONG = (i: Item) => (i.sport === "trail" || i.sport === "course") && (i.template === "long" || i.template === "test" || (i.template === "b2b" && /jour 1/.test(i.title)));
 
 /**
  * Adapte les séances aux spécificités : chaleur (du 14e au 3e jour avant), nuit (de 8 semaines à 15 jours avant)
@@ -121,12 +123,12 @@ export function applySpecifics<T extends Item>(items: T[], s: Specifics, raceDat
   if (s.night) {
     // Une sortie à la frontale toutes les deux semaines, la sortie longue de nuit (ou au lever) une fois pour les longues nuits.
     const weeks = new Map<string, T[]>();
-    for (const i of out) if (RUN(i) && inWin(i, 56, 15) && !touched.has(i)) { const w = mondayOf(i.date); weeks.set(w, [...(weeks.get(w) ?? []), i]); }
+    for (const i of out) if ((RUN(i) || LONG(i)) && inWin(i, 56, 15) && !touched.has(i)) { const w = mondayOf(i.date); weeks.set(w, [...(weeks.get(w) ?? []), i]); }
     const order = [...weeks.keys()].sort().reverse();
     let longDone = false;
     order.forEach((w, k) => {
       const list = weeks.get(w)!;
-      const long = list.find((i) => i.template === "long");
+      const long = list.find(LONG);
       if (!longDone && long && s.night!.hours >= 3 && diffDays(long.date, raceDate) >= 21) {
         longDone = true; touched.add(long);
         if (s.night!.startsInDark) {
@@ -147,7 +149,7 @@ export function applySpecifics<T extends Item>(items: T[], s: Specifics, raceDat
     });
   }
   if (s.altitude) {
-    const longs = out.filter((i) => RUN(i) && i.template === "long" && inWin(i, 42, 15) && !touched.has(i)).slice(-2);
+    const longs = out.filter((i) => LONG(i) && inWin(i, 42, 15) && !touched.has(i)).slice(-2);
     for (const i of longs) {
       i.title = `${i.title} · altitude si possible`;
       i.description = `Si tu peux, fais-la en montagne, vers ${Math.min(s.altitude.max, 2200)} m ou plus : ton corps découvre l’effort en altitude (souffle plus court, allure plus lente à effort égal). Sinon, garde ton parcours habituel. ${i.description}`;

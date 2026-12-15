@@ -82,6 +82,25 @@ test("séances adaptées : chaleur avant la course, frontale, sortie longue de n
   assert.match(tips[1].tips.join(" "), /autour de 2 °C au plus haut/);
 });
 
+test("séances adaptées : en enchaînement (formats longs), l'altitude et la nuit vont sur la grosse journée", () => {
+  const race = "2027-08-27", today = "2027-06-01";
+  const items: { date: string; template: string; title: string; sport: string; durationMin: number; description: string; phase: string }[] = [];
+  for (let d = 1; d <= 86; d++) {
+    const date = addDays(today, d); const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+    if (date >= race) break;
+    if (wd === 4) items.push({ date, template: "easy", title: "Endurance", sport: "trail", durationMin: 50, description: "", phase: "S" });
+    if (wd === 6) items.push({ date, template: "b2b", title: "Enchaînement · jour 1", sport: "trail", durationMin: 200, description: "", phase: "S" });
+    if (wd === 0) items.push({ date, template: "b2b", title: "Enchaînement · jour 2", sport: "trail", durationMin: 110, description: "", phase: "S" });
+  }
+  const s: Specifics = { heat: null, altitude: { max: 2500, above2000Km: 12, level: "haute", coldMin: 2 }, night: { hours: 9, nights: [{ kmFrom: 20, kmTo: 80 }], startsInDark: false, finishInDark: false, assumedStart: false, start: "18:00" } };
+  const out = applySpecifics(items, s, race, today);
+  const alt = out.filter((i) => /altitude si possible/.test(i.title));
+  assert.equal(alt.length, 2);
+  assert.ok(alt.every((i) => /jour 1/.test(i.title)), "le premier jour, le plus long");
+  const night = out.filter((i) => / · de nuit$/.test(i.title));
+  assert.equal(night.length, 1); assert.match(night[0].title, /jour 1/);
+});
+
 test("séance guidée : répétitions dépliées, état au chrono, annonces, rappels", () => {
   const segs = segments(stepsFor({ template: "tempo", duration_min: 60, title: "Seuil" }));
   assert.deepEqual(segs.map((x) => x.name), ["Échauffement", "Seuil", "Trot", "Seuil", "Trot", "Seuil", "Retour au calme"]);

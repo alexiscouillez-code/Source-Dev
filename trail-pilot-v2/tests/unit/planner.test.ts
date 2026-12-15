@@ -79,6 +79,15 @@ for (const p of PROFILES) {
     for (const w of plan.weeks) assert.ok(inWeek(w.monday).filter((x) => x.rpeTarget >= 7).length <= 2, `semaine du ${w.monday}`);
   });
 
+  test(`${p.label} : la sortie test est la plus grosse journée de sa semaine, même en enchaînement`, () => {
+    for (const t of items.filter((i) => i.template === "test")) {
+      const monday = plan.weeks.find((w) => t.date >= w.monday && t.date < addDays(w.monday, 7))!.monday;
+      assert.ok(inWeek(monday).every((x) => x === t || x.durationMin <= t.durationMin), `sortie test du ${t.date} : ${t.durationMin} min, plus courte qu’une autre séance de sa semaine`);
+      const next = items.find((i) => i.date === addDays(t.date, 1));
+      if (next?.template === "b2b") assert.equal(next.title, "Enchaînement · jour 2", "le lendemain : la deuxième journée de l’enchaînement");
+    }
+  });
+
   if (p.cap) test(`${p.label} : le temps disponible par semaine est respecté`, () => {
     for (const w of plan.weeks) assert.ok(w.minutes <= p.cap! + 5, `semaine du ${w.monday} : ${w.minutes} min pour ${p.cap} disponibles`);
   });

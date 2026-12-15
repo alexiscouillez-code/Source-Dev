@@ -17,6 +17,8 @@
     "@vercel/analytics": "2.0.1",
     "@vercel/functions": "^3.10.6",
     "fit-file-parser": "6.2.3",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
     "leaflet": "1.9.4",
     "next": "16.4.5",
     "react": "19.3.1",

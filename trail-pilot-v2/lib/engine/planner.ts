@@ -68,7 +68,7 @@ const VOLUME_FACTOR: Record<Level, number> = { debutant: 0.85, regulier: 1, conf
 // Jours d’entraînement par semaine, sortie longue en dernier (dimanche = 6), puis décalés vers le jour choisi.
 const SLOTS: Record<number, number[]> = { 2: [2, 6], 3: [1, 3, 6], 4: [1, 3, 4, 6], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 4, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
 export const MAX_PLAN_DAYS = 400;
-export const ENGINE = 3;
+export const ENGINE = 4;
 
 const round5 = (n: number) => Math.max(20, Math.round(n / 5) * 5);
 const round50 = (n: number) => Math.round(n / 50) * 50;
@@ -402,8 +402,9 @@ function sessionsFor(weeks: PlanWeek[], o: { start: string; goal: PlannerGoal; p
         continue;
       }
       const isTest = wk.focus.startsWith("Sortie test");
-      if (slot === longSlot && wk.longMin) items.push(make(isTest ? "test" : b2b ? "b2b" : "long", date, b2b ? b2bMin : wk.longMin, phase, isTest ? round50(wk.gainM * 0.6) : b2b ? round50(wk.gainM * 0.3) : longGain, b2b ? "J2" : undefined));
-      else if (b2b && slot === dayBefore) items.push(make("b2b", date, wk.longMin, phase, longGain, "J1"));
+      // En enchaînement, la sortie test est la grosse journée (le premier jour) ; le lendemain reste la deuxième journée.
+      if (slot === longSlot && wk.longMin) items.push(make(isTest && !b2b ? "test" : b2b ? "b2b" : "long", date, b2b ? b2bMin : wk.longMin, phase, isTest && !b2b ? round50(wk.gainM * 0.6) : b2b ? round50(wk.gainM * 0.3) : longGain, b2b ? "J2" : undefined));
+      else if (b2b && slot === dayBefore) items.push(isTest ? make("test", date, wk.longMin, phase, round50(wk.gainM * 0.6)) : make("b2b", date, wk.longMin, phase, longGain, "J1"));
       else if (slot === qualitySlot && quality) items.push(make(quality, date, qMin, phase, qGain));
       else if (slot === quality2Slot) items.push(make("tempo", date, q2Min, phase, 0));
       else if (strengthMin && slot === firstEasy) items.push(make("strength", date, 40, phase, 0));

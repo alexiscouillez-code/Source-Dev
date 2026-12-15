@@ -14,7 +14,7 @@ import { downloadWorkout } from "./workout";
 import type { Ctx } from "./AppShell";
 import { ZONES } from "@/lib/engine/legs";
 import { api, dayLabel, dayNum, fmtDur, fmtKm, fmtNum, localToday, PRESET_KEY, shortDay, type PlanSession, type Absence, type Review } from "./client";
-import { IconChart, IconCheck, IconFlag, IconPause, IconSkip, IconSync, IconTarget, IconTerrain, IconUndo, IconWatch } from "./icons";
+import { IconChart, IconCheck, IconFlag, IconPause, IconShare, IconSkip, IconSync, IconTarget, IconTerrain, IconUndo, IconWatch } from "./icons";
 import HeadActions from "./HeadActions";
 import Flap from "./Flap";
 import { StatusChip } from "./Today";
@@ -25,6 +25,8 @@ import RaceStrategy from "./RaceStrategy";
 import RaceWeather from "./RaceWeather";
 import SideRaces, { type SideRaceRow } from "./SideRaces";
 import PlanCalendar from "./PlanCalendar";
+import SeasonPlan from "./SeasonPlan";
+import SeasonExport from "./SeasonExport";
 import Fold, { FoldRows } from "./Fold";
 import RaceSpecifics from "./RaceSpecifics";
 import Debriefs from "./Debriefs";
@@ -110,6 +112,8 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
   const [away, setAway] = useState(false);
   // Changer de course, affiner le temps estimé : en fiche, par-dessus le planning.
   const raceF = useFiche<{ refine: boolean }>();
+  // Export PDF (planning de la saison et plans de course, en paysage).
+  const pdfF = useFiche<true>();
   const saved = async (msg: string) => { setEditing(false); setRefine(false); await Promise.all([load(), refresh()]); toast(msg); };
 
   if (!v) return <><Head /><div className="skeleton" /></>;
@@ -146,6 +150,7 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
         <HeadActions label="Plus d’actions : Planning" actions={[
           { id: "away", label: "Imprévu", Icon: IconPause, primary: true, run: () => setAway(true) },
           { id: "recalc", label: busy ? "Calcul…" : "Recalculer avec ma forme", hint: "Le plan suit ta forme du moment", Icon: IconSync, disabled: busy, run: () => recalc() },
+          { id: "pdf", label: "Exporter en PDF", hint: "Planning et plans de course, en paysage", Icon: IconShare, dialog: true, run: (el) => pdfF.open(true, el) },
           { id: "race", label: "Changer de course", hint: "Autre course ou autre date", Icon: IconFlag, dialog: true, run: (el) => raceF.open({ refine: false }, el) },
         ]} />
       } />
@@ -157,9 +162,10 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
       {(v.nextMains?.length ?? 0) > 0 && (
         <p className="season-next small">
           Ensuite dans ta saison : {v.nextMains!.map((n, i) => <span key={n.date}>{i ? ", " : ""}<b>{n.name}</b> ({dayLabel(n.date, { day: "numeric", month: "long" })})</span>)}. Le plan les visera à leur tour, après la récupération.{" "}
-          <button type="button" className="link small" onClick={() => go("races")}>Voir ma saison</button>
+          <button type="button" className="link small" onClick={() => { window.dispatchEvent(new CustomEvent("tp-plan-view", { detail: "season" })); requestAnimationFrame(() => document.querySelector(".plan-board")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>Voir le planning de toute la saison</button>
         </p>
       )}
+      <SeasonExport ctl={pdfF} today={v.today} name={me.user.name} toast={toast} />
       <Fiche ctl={raceF} kind="raceform">
         {raceF.value && (
           <>
@@ -169,7 +175,8 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
         )}
       </Fiche>
       <section className="card plan-board" style={{ marginTop: 14 }}>
-        <PlanBoard today={v.today} rev={rev} targets={me.targets} actions={actions} onWhere={whereTo} onChanged={noted}>
+        <PlanBoard today={v.today} rev={rev} targets={me.targets} actions={actions} onWhere={whereTo} onChanged={noted}
+          season={<SeasonPlan today={v.today} rev={rev} onExport={(el) => pdfF.open(true, el)} />}>
           <WeekList sessions={v.sessions} weeks={p.weeks} today={v.today} doneByWeek={v.doneByWeek} onStatus={setStatus} targets={me.targets} onWhere={whereTo} onMove={move} actions={actions} onChanged={noted} />
         </PlanBoard>
       </section>
@@ -198,17 +205,26 @@ export default function Planning({ me, refresh, toast, go }: Ctx) {
 }
 
 /** Le planning en deux vues : calendrier du mois (par défaut) ou liste des semaines. Le choix est retenu sur l’appareil. */
-function PlanBoard({ children, ...cal }: { children: React.ReactNode } & React.ComponentProps<typeof PlanCalendar>) {
-  const [view, setView] = useState<"cal" | "list">("cal");
-  useEffect(() => { try { if (localStorage.getItem("tp-plan-view") === "list") setView("list"); } catch { /* stockage indisponible */ } }, []);
-  const choose = (x: "cal" | "list") => { setView(x); try { localStorage.setItem("tp-plan-view", x); } catch { /* stockage indisponible */ } };
+/**
+ * Le planning en trois vues : calendrier du mois (par défaut), liste des semaines, ou toute la saison jusqu'à la dernière
+ * course (quand une course est choisie). Le choix est retenu sur l’appareil.
+ */
+type PlanView = "cal" | "list" | "season";
+function PlanBoard({ children, season, ...cal }: { children: React.ReactNode; season?: React.ReactNode } & React.ComponentProps<typeof PlanCalendar>) {
+  const [view, setView] = useState<PlanView>("cal");
+  const hasSeason = !!season;
+  const ok = useCallback((x: string | null): x is PlanView => x === "cal" || x === "list" || (x === "season" && hasSeason), [hasSeason]);
+  useEffect(() => { try { const x = localStorage.getItem("tp-plan-view"); if (ok(x)) setView(x); } catch { /* stockage indisponible */ } }, [ok]);
+  const choose = useCallback((x: PlanView) => { setView(x); try { localStorage.setItem("tp-plan-view", x); } catch { /* stockage indisponible */ } }, []);
+  // Ouverture de la vue saison depuis un lien (« Voir le planning de toute la saison »).
+  useEffect(() => { const on = (e: Event) => { const x = (e as CustomEvent<string>).detail; if (ok(x)) choose(x); }; window.addEventListener("tp-plan-view", on); return () => window.removeEventListener("tp-plan-view", on); }, [ok, choose]);
+  const tabs: [PlanView, string][] = [["cal", "Calendrier"], ["list", "Liste"], ...(season ? [["season", "Saison"] as [PlanView, string]] : [])];
   return (
     <>
       <div className="view-switch" role="tablist" aria-label="Affichage du planning">
-        <button role="tab" aria-selected={view === "cal"} className={view === "cal" ? "on" : ""} onClick={() => choose("cal")}>Calendrier</button>
-        <button role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => choose("list")}>Liste</button>
+        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => choose(k)}>{l}</button>)}
       </div>
-      {view === "cal" ? <PlanCalendar {...cal} /> : children}
+      {view === "cal" ? <PlanCalendar {...cal} /> : view === "season" && season ? season : children}
     </>
   );
 }

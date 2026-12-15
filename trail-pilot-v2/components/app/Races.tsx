@@ -78,6 +78,11 @@ export default function Races({ go, toast }: Ctx) {
               <div className="card-head"><h2 id="season-title">Ma saison</h2><span className="small muted">{season.races.length} principale{season.races.length > 1 ? "s" : ""}</span></div>
               <SeasonStrip s={season} />
               <SeasonWarnings s={season} onChanged={changed} toast={toast} />
+              {season.races.length > 0 && (
+                <div className="row">
+                  <button type="button" className="btn ghost sm" onClick={() => { try { localStorage.setItem("tp-plan-view", "season"); } catch { /* stockage indisponible */ } window.dispatchEvent(new CustomEvent("tp-plan-view", { detail: "season" })); setQuick({ kind: "jump", sel: ".plan-board" }); go("plan"); }}>Planning de toute la saison</button>
+                </div>
+              )}
             </section>
           )}
           <section className="card" style={{ marginTop: 14 }} aria-labelledby="races-next">

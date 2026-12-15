@@ -22,7 +22,7 @@ scenario("Moteurs de calcul de bout en bout", async () => {
   check(g.ok(), "l'objectif est enregistré", g.status());
   const plan = await api.get(`/api/plan?today=${iso(0)}`);
   const meta = plan.meta ?? plan.plan;
-  check(meta?.engine === 3, "le plan est calculé par le moteur actuel", meta?.engine);
+  check(meta?.engine === 4, "le plan est calculé par le moteur actuel", meta?.engine);
   const build = (meta?.weeks ?? []).filter((w) => w.phase !== "Affûtage" && w.phase !== "Semaine de course");
   const bad = build.filter((w, i) => w.light && i > 0 && !build[i - 1].light && w.minutes >= build[i - 1].minutes);
   check(build.length > 4 && bad.length === 0, "chaque semaine allégée est plus légère que la précédente", bad.map((w) => w.monday));
